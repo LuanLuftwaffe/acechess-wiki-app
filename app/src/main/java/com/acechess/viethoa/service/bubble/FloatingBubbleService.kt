@@ -412,29 +412,8 @@ class FloatingBubbleService : Service() {
         return resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     }
 
-    private fun getStatusBarHeight(): Int {
-        var result = 0
-        val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
-        if (resourceId > 0) {
-            result = resources.getDimensionPixelSize(resourceId)
-        }
-        if (result > 0) return result
-
-        val fallbackDp = if (isLandscape()) 24 else 28
-        return (fallbackDp * resources.displayMetrics.density).toInt()
-    }
-
     private fun updateLayoutForOrientation() {
         val isLand = isLandscape()
-        overlayWindow?.findViewById<View>(R.id.view_status_bar_spacer)?.let { spacer ->
-            val sbHeight = getStatusBarHeight()
-            spacer.layoutParams?.let { lp ->
-                lp.height = sbHeight
-                spacer.layoutParams = lp
-            }
-            spacer.visibility = if (sbHeight > 0) View.VISIBLE else View.GONE
-        }
-
         overlayWindow?.findViewById<View>(R.id.layout_window_header)?.let { header ->
             val headerHeight = if (isLand) {
                 (32 * resources.displayMetrics.density).toInt()
@@ -446,6 +425,7 @@ class FloatingBubbleService : Service() {
                 header.layoutParams = lp
             }
         }
+        overlayWindow?.requestApplyInsets()
     }
 
     @SuppressLint("InflateParams", "SetJavaScriptEnabled")
@@ -455,18 +435,24 @@ class FloatingBubbleService : Service() {
 
         overlayWindow?.setOnApplyWindowInsetsListener { _, insets ->
             val topInset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                insets.getInsets(android.view.WindowInsets.Type.statusBars()).top
+                if (insets.isVisible(android.view.WindowInsets.Type.statusBars())) {
+                    insets.getInsets(android.view.WindowInsets.Type.statusBars()).top
+                } else {
+                    0
+                }
             } else {
                 @Suppress("DEPRECATION")
                 insets.systemWindowInsetTop
             }
-            if (topInset > 0) {
-                overlayWindow?.findViewById<View>(R.id.view_status_bar_spacer)?.let { spacer ->
+            overlayWindow?.findViewById<View>(R.id.view_status_bar_spacer)?.let { spacer ->
+                if (topInset > 0) {
                     if (spacer.layoutParams?.height != topInset) {
                         spacer.layoutParams?.height = topInset
                         spacer.requestLayout()
                     }
                     spacer.visibility = View.VISIBLE
+                } else {
+                    spacer.visibility = View.GONE
                 }
             }
             insets
@@ -609,6 +595,7 @@ class FloatingBubbleService : Service() {
             try {
                 updateLayoutForOrientation()
                 windowManager?.addView(overlayWindow, windowParams)
+                overlayWindow?.requestApplyInsets()
                 isWindowVisible = true
                 // Đảm bảo bong bóng luôn hiển thị trên cùng (Z-order topmost)
                 // để người dùng bấm lại vào bong bóng là thu nhỏ/đóng cẩm nang

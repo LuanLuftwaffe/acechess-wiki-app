@@ -12,10 +12,10 @@ Nơi lưu trữ các file cài đặt thành phẩm chính thức của hệ sin
   - Package: `com.acechess.viethoa` | Version: 2.1.0.
 
 - `AceChess_Wiki.exe`: **[BẢN DESKTOP WINDOWS]**
-  - Ứng dụng tra cứu Cẩm Nang thuần WebView2 mượt mà trên máy tính Windows.
-  - Cửa sổ chuẩn hệ điều hành Windows với đầy đủ các nút thu nhỏ, phóng to, đóng và kéo thả tự nhiên.
-  - Vận hành trên nền tảng Microsoft Edge WebView2 hiện đại, khởi động tức thì, không yêu cầu quyền Quản trị viên (UAC Admin).
-  - Tích hợp trang đệm offline và khả năng tự động kết nối lại khi có mạng (`F5` để tải lại).
+  - Ứng dụng hợp nhất giao diện chính (Sidebar 6 mục / 5 dropdown, chuyển đổi ngôn ngữ VI | EN, Cài đặt, Phím tắt toàn cục `Alt+Q`, Kiểm tra cập nhật, Chẩn đoán) và Trợ lý Bong bóng nổi trên nền tảng Microsoft Edge WebView2.
+  - Menu bong bóng vẽ GDI+ đồng bộ Sáng/Tối kèm 5 dropdown tra cứu nhanh, thanh chỉnh độ mờ (`30%–100%`), chuyển ngôn ngữ VI | EN, ghim trên cùng và thoát sạch hoàn toàn.
+  - Khởi động tức thì, không yêu cầu quyền Quản trị viên (UAC Admin).
+  - Version: 2.2.0.
 
 ---
 

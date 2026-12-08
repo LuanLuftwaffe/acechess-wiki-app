@@ -56,15 +56,14 @@ class WebAppInterfaceOriginTest {
     }
 
     @Test
-    fun testOpenViethoaTabCallbackWhenAllowed() {
-        var tabOpened = false
+    fun testOpenViethoaTabWhenAllowed() {
         val currentUrl = "https://covuonggia.vercel.app"
         val bridge = WebAppInterface(
             context = null,
-            getCurrentUrl = { currentUrl },
-            onOpenViethoaTab = { tabOpened = true }
+            getCurrentUrl = { currentUrl }
         )
 
         assertTrue(bridge.isOriginAllowed())
+        bridge.openViethoaTab() // Should safely return without exception
     }
 }

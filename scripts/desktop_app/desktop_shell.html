@@ -1,0 +1,1996 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AceChess Wiki Desktop</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #f1f3f6;
+    --surface-hover: #eef1f5;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #111827;
+    --text-2: #4b5563;
+    --text-muted: #6b7280;
+    --accent: #a67c1e;
+    --accent-bright: #c9972c;
+    --accent-bg: #fdf8ec;
+    --accent-border: #cfa446;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --danger-border: #fecaca;
+    --success: #16a34a;
+    --success-bg: #f0fdf4;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  }
+
+  html[data-theme="dark"] {
+    --bg: #0f131b;
+    --surface: #161c28;
+    --surface-2: #1d2534;
+    --surface-hover: #242d3f;
+    --border: #263042;
+    --border-strong: #37445c;
+    --text: #f3f4f6;
+    --text-2: #cbd5e1;
+    --text-muted: #94a3b8;
+    --accent: #e5b344;
+    --accent-bright: #f5c65d;
+    --accent-bg: rgba(229, 179, 68, 0.14);
+    --accent-border: rgba(229, 179, 68, 0.55);
+    --danger: #f87171;
+    --danger-bg: rgba(220, 38, 38, 0.14);
+    --danger-border: rgba(248, 113, 113, 0.4);
+    --success: #4ade80;
+    --success-bg: rgba(34, 197, 94, 0.14);
+    --shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    font-size: 13px;
+  }
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Top Titlebar */
+  .topbar {
+    height: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-brand {
+    width: 238px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 14px;
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .brand-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    object-fit: cover;
+  }
+
+  .brand-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+
+  .ver-pill {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    border-radius: 999px;
+    padding: 1px 7px;
+  }
+
+  .topbar-drag {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 10px;
+    cursor: default;
+  }
+
+  .breadcrumb {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    gap: 2px;
+    padding-right: 4px;
+  }
+
+  .tb-btn {
+    height: 30px;
+    padding: 0 10px;
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s;
+  }
+
+  .tb-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+
+  .tb-icon-btn {
+    width: 34px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .win-btn {
+    width: 42px;
+    height: 43px;
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s;
+  }
+
+  .win-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+
+  .win-btn.close:hover {
+    background: #e11d48;
+    color: #ffffff;
+  }
+
+  .tb-divider {
+    width: 1px;
+    height: 18px;
+    background: var(--border);
+    margin: 0 4px;
+  }
+
+  /* Main Body */
+  .body-wrap {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 238px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+  }
+
+  .nav-item {
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-2);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+    margin-bottom: 2px;
+  }
+
+  .nav-item:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+
+  .nav-item.active {
+    background: var(--accent-bg);
+    color: var(--accent);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  .nav-item svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+
+  /* Accordion Dropdown Groups */
+  .dd-group {
+    margin-bottom: 3px;
+  }
+
+  .dd-trigger {
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-2);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.6px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+  }
+
+  .dd-trigger:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+
+  .dd-trigger.has-active {
+    color: var(--accent);
+  }
+
+  .dd-trigger.is-open {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .dd-trigger.is-open.has-active {
+    color: var(--accent);
+  }
+
+  .dd-icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+
+  .dd-label {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dd-chevron {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--text-muted);
+    transition: transform 0.18s ease;
+  }
+
+  .dd-trigger.is-open .dd-chevron {
+    transform: rotate(180deg);
+  }
+
+  .dd-list {
+    display: none;
+    padding: 3px 0 4px 14px;
+    margin-left: 11px;
+    border-left: 1px solid var(--border);
+  }
+
+  .dd-group.is-open .dd-list {
+    display: block;
+  }
+
+  .dd-subitem {
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-2);
+    border-radius: 7px;
+    padding: 6px 9px;
+    display: flex;
+    align-items: center;
+    font-size: 12.2px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    margin-bottom: 1px;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+  }
+
+  .dd-subitem:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+
+  .dd-subitem.active {
+    background: var(--accent-bg);
+    color: var(--accent);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  .sidebar-footer {
+    border-top: 1px solid var(--border);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .bubble-mode-card {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    border-radius: 9px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .bubble-mode-card:hover {
+    background: var(--surface-hover);
+  }
+
+  .bubble-mode-card.is-on {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+  }
+
+  .bubble-mode-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .bubble-mode-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.2;
+  }
+
+  .bubble-mode-row2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .bubble-mode-sub {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .status-dot-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .bubble-mode-card.is-on .status-dot-pill {
+    background: var(--success-bg);
+    color: var(--success);
+  }
+
+  /* Language Row in Sidebar Footer */
+  .lang-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+
+  .lang-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-2);
+  }
+
+  .lang-seg {
+    display: inline-flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s;
+  }
+
+  .lang-btn:hover {
+    color: var(--text);
+  }
+
+  .lang-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  /* Main Content */
+  .main-content {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .wiki-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .wiki-stage.hidden {
+    display: none;
+  }
+
+  .stage-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 30px 34px;
+    max-width: 440px;
+    text-align: center;
+    box-shadow: var(--shadow);
+  }
+
+  .stage-card h3 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--text);
+  }
+
+  .stage-card p {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.55;
+    margin-bottom: 18px;
+  }
+
+  .btn-primary {
+    border: none;
+    background: var(--accent);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 12.5px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: opacity 0.15s;
+  }
+
+  .btn-primary:hover { opacity: 0.92; }
+  .btn-primary:disabled { opacity: 0.48; cursor: default; }
+
+  .btn-secondary {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    font-size: 12.5px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-secondary:hover { background: var(--surface-hover); }
+  .btn-secondary:disabled { opacity: 0.45; cursor: default; }
+
+  .btn-danger-outline {
+    border: 1px solid var(--danger-border);
+    background: var(--danger-bg);
+    color: var(--danger);
+    font-weight: 600;
+    font-size: 12.5px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-danger-outline:hover { filter: brightness(0.96); }
+
+  /* Settings View */
+  .settings-view {
+    flex: 1;
+    display: none;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .settings-view.active {
+    display: flex;
+  }
+
+  .settings-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 32px 28px;
+  }
+
+  .settings-inner {
+    max-width: 860px;
+    margin: 0 auto;
+  }
+
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .page-header h1 {
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .page-header p {
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  .tabs-bar {
+    display: flex;
+    gap: 22px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn svg { width: 15px; height: 15px; }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .card-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .card-icon svg { width: 17px; height: 17px; }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--text); }
+  .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .theme-card {
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .theme-card:hover { border-color: var(--border-strong); }
+  .theme-card.active { border-color: var(--accent); background: var(--accent-bg); }
+
+  .theme-preview {
+    height: 68px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    margin-bottom: 8px;
+  }
+
+  .tp-light { background: #f8fafc; }
+  .tp-light .tp-side { width: 28%; background: #ffffff; border-right: 1px solid #e5e7eb; }
+  .tp-light .tp-main { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .tp-light .tp-bar { height: 8px; border-radius: 4px; background: #e2e8f0; }
+
+  .tp-dark { background: #0f172a; }
+  .tp-dark .tp-side { width: 28%; background: #1e293b; border-right: 1px solid #334155; }
+  .tp-dark .tp-main { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .tp-dark .tp-bar { height: 8px; border-radius: 4px; background: #334155; }
+
+  .tp-sys { background: linear-gradient(108deg, #f8fafc 49.5%, #0f172a 50.5%); }
+  .tp-sys .tp-side { width: 28%; background: #ffffff; border-right: 1px solid #cbd5e1; }
+  .tp-sys .tp-main { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .tp-sys .tp-bar { height: 8px; border-radius: 4px; background: linear-gradient(108deg, #e2e8f0 32%, #334155 34%); }
+
+  .theme-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .theme-check { color: var(--accent); display: none; }
+  .theme-card.active .theme-check { display: inline-flex; }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 13px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .setting-row:first-of-type { border-top: none; padding-top: 4px; }
+  .setting-row:last-of-type { padding-bottom: 2px; }
+
+  .row-info { flex: 1; min-width: 0; }
+  .row-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .row-desc { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+
+  select.ctrl-select {
+    min-width: 220px;
+    height: 34px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  select.ctrl-select:focus { border-color: var(--accent); }
+
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .switch input { opacity: 0; width: 0; height: 0; }
+
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: var(--border-strong);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.18s;
+  }
+
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    left: 3px;
+    top: 3px;
+    background: #ffffff;
+    border-radius: 50%;
+    transition: transform 0.18s;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+
+  .range-wrap { display: flex; align-items: center; gap: 10px; }
+  input[type="range"] { width: 150px; accent-color: var(--accent); cursor: pointer; }
+  .range-val { min-width: 38px; text-align: right; font-weight: 600; font-size: 12.5px; color: var(--text); }
+
+  .info-banner {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+
+  .hotkey-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 215px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .hotkey-box.listening { border-color: var(--accent); background: var(--accent-bg); }
+  .hotkey-text { flex: 1; font-size: 12.5px; font-weight: 600; }
+
+  .hotkey-clear {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    padding: 2px 4px;
+  }
+
+  .hotkey-clear:hover { color: var(--text); }
+  .hk-status { font-size: 11px; margin-top: 3px; }
+  .hk-status.ok { color: var(--success); }
+  .hk-status.err { color: var(--danger); }
+
+  .settings-footer {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    padding: 10px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .sync-status { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-muted); }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+  .sync-dot.dirty { background: #f59e0b; }
+  .footer-btns { display: flex; gap: 10px; }
+
+  .update-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+
+  .path-box {
+    font-family: Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--text-2);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    margin: 8px 0 12px;
+    word-break: break-all;
+    user-select: text;
+  }
+
+  .diag-msg { font-size: 12px; color: var(--success); margin-top: 10px; display: none; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-brand" onmousedown="startWindowDrag(event)">
+      <img src="favicon.png" alt="Logo" class="brand-logo">
+      <span class="brand-name">AceChess Wiki</span>
+      <span class="ver-pill" id="top-version">v2.2.0</span>
+    </div>
+    <div class="topbar-drag" onmousedown="startWindowDrag(event)">
+      <span class="breadcrumb" id="breadcrumb-text">Trang Chủ</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="tb-btn" id="btn-reload-wiki" onclick="reloadWiki()">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span data-i18n="reload">Tải lại</span>
+      </button>
+      <button class="tb-btn" onclick="openExternal('https://github.com/LuanLuftwaffe/acechess-wiki-app/issues')">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span data-i18n="feedback">Phản hồi</span>
+      </button>
+      <button class="tb-btn tb-icon-btn" onclick="quickToggleTheme()" id="btn-theme-toggle">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <div class="tb-divider"></div>
+      <button class="win-btn" onclick="send('win_minimize')" id="btn-win-min">
+        <svg viewBox="0 0 12 12" width="11" height="11"><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.3"/></svg>
+      </button>
+      <button class="win-btn" onclick="send('win_maximize')" id="btn-win-max">
+        <svg viewBox="0 0 12 12" width="11" height="11"><rect x="2.2" y="2.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+      </button>
+      <button class="win-btn close" onclick="send('win_close')" id="btn-win-close">
+        <svg viewBox="0 0 12 12" width="11" height="11"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5" stroke="currentColor" stroke-width="1.3"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5" stroke="currentColor" stroke-width="1.3"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="body-wrap">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-scroll" id="sidebar-nav">
+        <!-- Rendered dynamically by renderSidebarNav() -->
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="nav-item" id="nav-settings" onclick="openSettings()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.44 1H21a2 2 0 1 1 0 4h-.09c-.65 0-1.18.4-1.51 1z"/></svg>
+          <span data-i18n="settings_menu">Cài đặt &amp; Cập nhật</span>
+        </button>
+
+        <button class="bubble-mode-card" id="btn-bubble-toggle" onclick="send('toggle_bubble')">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <div class="bubble-mode-text">
+            <div class="bubble-mode-title" data-i18n="bubble_title">Bong bóng nổi</div>
+            <div class="bubble-mode-row2">
+              <span class="status-dot-pill" id="bubble-pill">Đang tắt</span>
+              <span class="bubble-mode-sub" id="bubble-sub">Nhấn để bật</span>
+            </div>
+          </div>
+        </button>
+
+        <div class="lang-row">
+          <div class="lang-label">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <span data-i18n="language">Ngôn ngữ</span>
+          </div>
+          <div class="lang-seg">
+            <button class="lang-btn active" id="lang-vi" onclick="setLanguage('vi')">VI</button>
+            <button class="lang-btn" id="lang-en" onclick="setLanguage('en')">EN</button>
+          </div>
+        </div>
+
+        <button class="nav-item" onclick="openWebsite()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span data-i18n="open_web">Mở trang web</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Right Area -->
+    <main class="main-content" id="main-content">
+      <div class="wiki-stage" id="wiki-stage">
+        <div class="stage-card" id="wiki-stage-card">
+          <h3 id="stage-title">Đang nạp Cẩm Nang AceChess...</h3>
+          <p id="stage-desc">Đang kết nối tới covuonggia.vercel.app bằng Microsoft Edge WebView2.</p>
+          <button class="btn-primary" id="stage-retry" style="display:none" onclick="reloadWiki()" data-i18n="retry_conn">Thử kết nối lại</button>
+        </div>
+      </div>
+
+      <!-- Settings & Updates Page -->
+      <section class="settings-view" id="settings-view">
+        <div class="settings-scroll">
+          <div class="settings-inner">
+            <div class="page-header">
+              <div>
+                <h1 data-i18n="settings_heading">Cài đặt &amp; Cập nhật</h1>
+                <p data-i18n="settings_subheading">Tùy chỉnh giao diện, phím tắt và hành vi trợ lý theo thói quen của bạn</p>
+              </div>
+              <span class="ver-pill" id="settings-version">v2.2.0</span>
+            </div>
+
+            <div class="tabs-bar">
+              <button class="tab-btn active" data-tab="general" onclick="switchTab('general')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.44 1H21a2 2 0 1 1 0 4h-.09c-.65 0-1.18.4-1.51 1z"/></svg>
+                <span data-i18n="tab_general">Cài đặt chung</span>
+              </button>
+              <button class="tab-btn" data-tab="hotkeys" onclick="switchTab('hotkeys')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+                <span data-i18n="tab_hotkeys">Phím tắt</span>
+              </button>
+              <button class="tab-btn" data-tab="updates" onclick="switchTab('updates')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                <span data-i18n="tab_updates">Cập nhật</span>
+              </button>
+              <button class="tab-btn" data-tab="about" onclick="switchTab('about')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <span data-i18n="tab_about">Giới thiệu &amp; Chẩn đoán</span>
+              </button>
+            </div>
+
+            <!-- TAB 1: General -->
+            <div class="tab-panel active" id="panel-general">
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+                  </div>
+                  <div>
+                    <div class="card-title" data-i18n="theme_title">Giao diện hiển thị</div>
+                    <div class="card-sub" data-i18n="theme_sub">Áp dụng cho khung ứng dụng và menu bong bóng nổi</div>
+                  </div>
+                </div>
+                <div class="theme-grid">
+                  <button class="theme-card" data-theme-choice="light" onclick="setDraftTheme('light')">
+                    <div class="theme-preview tp-light"><div class="tp-side"></div><div class="tp-main"><div class="tp-bar"></div><div class="tp-bar"></div><div class="tp-bar"></div></div></div>
+                    <div class="theme-label-row"><span data-i18n="theme_light">Sáng</span><span class="theme-check">✓</span></div>
+                  </button>
+                  <button class="theme-card" data-theme-choice="dark" onclick="setDraftTheme('dark')">
+                    <div class="theme-preview tp-dark"><div class="tp-side"></div><div class="tp-main"><div class="tp-bar"></div><div class="tp-bar"></div><div class="tp-bar"></div></div></div>
+                    <div class="theme-label-row"><span data-i18n="theme_dark">Tối</span><span class="theme-check">✓</span></div>
+                  </button>
+                  <button class="theme-card" data-theme-choice="system" onclick="setDraftTheme('system')">
+                    <div class="theme-preview tp-sys"><div class="tp-side"></div><div class="tp-main"><div class="tp-bar"></div><div class="tp-bar"></div><div class="tp-bar"></div></div></div>
+                    <div class="theme-label-row"><span data-i18n="theme_system">Theo hệ thống</span><span class="theme-check">✓</span></div>
+                  </button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 10v6m11-11h-6M7 12H1"/></svg>
+                  </div>
+                  <div>
+                    <div class="card-title" data-i18n="pref_title">Tùy chọn sử dụng</div>
+                    <div class="card-sub" data-i18n="pref_sub">Trang mặc định, cửa sổ nổi và hành vi đóng cửa sổ</div>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="row-info">
+                    <div class="row-title" data-i18n="default_route_title">Trang mặc định khi mở</div>
+                    <div class="row-desc" data-i18n="default_route_desc">Tự động nạp mục này mỗi lần khởi động ứng dụng</div>
+                  </div>
+                  <select class="ctrl-select" id="cfg-default-route" onchange="markDirty()"></select>
+                </div>
+
+                <div class="setting-row">
+                  <div class="row-info">
+                    <div class="row-title" data-i18n="close_action_title">Khi đóng cửa sổ chính (✕)</div>
+                    <div class="row-desc" data-i18n="close_action_desc">Kiểm soát việc giữ bong bóng chạy ngầm hay thoát hẳn tiến trình</div>
+                  </div>
+                  <select class="ctrl-select" id="cfg-close-action" onchange="markDirty()"></select>
+                </div>
+
+                <div class="setting-row">
+                  <div class="row-info">
+                    <div class="row-title" data-i18n="bubble_start_title">Tự bật bong bóng nổi khi mở app</div>
+                    <div class="row-desc" data-i18n="bubble_start_desc">Hiển thị sẵn nút bong bóng trên màn hình để mở nhanh trong trận</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfg-bubble-start" onchange="markDirty()">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-row">
+                  <div class="row-info">
+                    <div class="row-title" data-i18n="opacity_title">Độ mờ cửa sổ nổi mặc định</div>
+                    <div class="row-desc" data-i18n="opacity_desc">Giữ độ mờ phù hợp để quan sát được bàn cờ phía sau</div>
+                  </div>
+                  <div class="range-wrap">
+                    <input type="range" id="cfg-opacity" min="30" max="100" value="92" oninput="onOpacityInput()">
+                    <span class="range-val" id="cfg-opacity-val">92%</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="row-info">
+                    <div class="row-title" data-i18n="autostart_title">Khởi động cùng Windows</div>
+                    <div class="row-desc" data-i18n="autostart_desc">Tự mở trợ lý sau khi đăng nhập Windows</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfg-autostart" onchange="markDirty()">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 2: Hotkeys -->
+            <div class="tab-panel" id="panel-hotkeys">
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+                  </div>
+                  <div>
+                    <div class="card-title" data-i18n="hk_title">Phím tắt toàn cục</div>
+                    <div class="card-sub" data-i18n="hk_sub">Bật/ẩn nhanh cẩm nang ngay cả khi đang ở trong game</div>
+                  </div>
+                </div>
+
+                <div class="info-banner">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  <span data-i18n="hk_hint">Nhấn vào ô bên phải rồi bấm tổ hợp phím mới (vd: Alt+Q, F9). Bấm Backspace để xóa, nhấn Lưu cài đặt để áp dụng.</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="row-info">
+                    <div class="row-title" data-i18n="hk_overlay_title">Mở / Ẩn cửa sổ nổi (In-Game)</div>
+                    <div class="row-desc" data-i18n="hk_overlay_desc">Bật nhanh cửa sổ tra cứu cạnh bong bóng khi đang chơi</div>
+                    <div class="hk-status" id="hk-status-toggle_overlay"></div>
+                  </div>
+                  <div class="hotkey-box" tabindex="0" data-hk="toggle_overlay" onclick="listenHotkey(this)" onkeydown="captureHotkey(event, this)">
+                    <span class="hotkey-text" id="hk-val-toggle_overlay">Alt+Q</span>
+                    <button class="hotkey-clear" onclick="clearHotkey(event,'toggle_overlay')">×</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="row-info">
+                    <div class="row-title" data-i18n="hk_main_title">Mở / Ẩn cửa sổ chính</div>
+                    <div class="row-desc" data-i18n="hk_main_desc">Thu gọn hoặc gọi lại giao diện desktop đầy đủ</div>
+                    <div class="hk-status" id="hk-status-toggle_main"></div>
+                  </div>
+                  <div class="hotkey-box" tabindex="0" data-hk="toggle_main" onclick="listenHotkey(this)" onkeydown="captureHotkey(event, this)">
+                    <span class="hotkey-text" id="hk-val-toggle_main">Alt+Shift+W</span>
+                    <button class="hotkey-clear" onclick="clearHotkey(event,'toggle_main')">×</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="row-info">
+                    <div class="row-title" data-i18n="hk_bubble_title">Bật / Tắt bong bóng nổi</div>
+                    <div class="row-desc" data-i18n="hk_bubble_desc">Hiện hoặc ẩn nút bong bóng tròn trên màn hình</div>
+                    <div class="hk-status" id="hk-status-toggle_bubble"></div>
+                  </div>
+                  <div class="hotkey-box" tabindex="0" data-hk="toggle_bubble" onclick="listenHotkey(this)" onkeydown="captureHotkey(event, this)">
+                    <span class="hotkey-text" id="hk-val-toggle_bubble">Alt+Shift+B</span>
+                    <button class="hotkey-clear" onclick="clearHotkey(event,'toggle_bubble')">×</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: Updates -->
+            <div class="tab-panel" id="panel-updates">
+              <div class="card">
+                <div class="update-top">
+                  <div class="card-head" style="margin-bottom:0">
+                    <div class="card-icon">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                    </div>
+                    <div>
+                      <div class="card-title" id="update-title">Phiên bản hiện tại: v2.2.0</div>
+                      <div class="card-sub" id="update-sub">Kiểm tra bản phát hành mới từ GitHub Releases</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:8px">
+                    <button class="btn-secondary" id="btn-open-release" style="display:none" onclick="openExternal(releaseUrl)" data-i18n="open_release">Tải bản mới</button>
+                    <button class="btn-primary" id="btn-check-update" onclick="checkUpdates()" data-i18n="check_updates">Kiểm tra cập nhật</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  </div>
+                  <div>
+                    <div class="card-title" data-i18n="update_pref_title">Tùy chọn cập nhật</div>
+                    <div class="card-sub" data-i18n="update_pref_sub">Kiểm tra âm thầm khi mở app, không làm phiền khi đang chơi</div>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="row-info">
+                    <div class="row-title" data-i18n="autocheck_title">Tự kiểm tra cập nhật khi khởi động</div>
+                    <div class="row-desc" data-i18n="autocheck_desc">Hiển thị thông báo nhẹ trong mục Cài đặt khi có phiên bản mới</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfg-autocheck-update" onchange="markDirty()">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 4: About & Diagnostics -->
+            <div class="tab-panel" id="panel-about">
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                  </div>
+                  <div>
+                    <div class="card-title">AceChess Wiki Desktop <span class="ver-pill" id="about-ver">v2.2.0</span></div>
+                    <div class="card-sub" data-i18n="about_sub">Cẩm nang tra cứu &amp; Trợ lý bong bóng nổi in-game cho Cờ Vương Giả</div>
+                  </div>
+                </div>
+                <div style="font-size:12px;color:var(--text-muted)" data-i18n="exe_location">Vị trí tệp chương trình</div>
+                <div class="path-box" id="about-exe-path">-</div>
+                <button class="btn-secondary" onclick="send('open_app_folder')" data-i18n="open_folder">Mở thư mục chứa app</button>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  </div>
+                  <div>
+                    <div class="card-title" data-i18n="diag_title">Chẩn đoán &amp; Bảo trì</div>
+                    <div class="card-sub" data-i18n="diag_sub">Xuất nhật ký để kiểm tra lỗi hoặc thoát hoàn toàn ứng dụng</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                  <button class="btn-secondary" onclick="send('export_diagnostics')" data-i18n="export_diag">Xuất nhật ký chẩn đoán</button>
+                  <button class="btn-danger-outline" onclick="send('exit_app')" data-i18n="exit_app">Thoát ứng dụng</button>
+                </div>
+                <div class="diag-msg" id="diag-msg"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-head" style="margin-bottom:8px">
+                  <div class="card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  </div>
+                  <div>
+                    <div class="card-title" data-i18n="display_tip_title">Gợi ý hiển thị khi chơi game</div>
+                    <div class="card-sub" data-i18n="display_tip_sub">Khuyên dùng chế độ Cửa sổ (Windowed) hoặc Toàn màn hình không viền (Borderless)</div>
+                  </div>
+                </div>
+                <p style="font-size:12.5px;color:var(--text-2);line-height:1.55" id="display-tip-body"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-footer" id="settings-footer">
+          <div class="sync-status">
+            <span class="sync-dot" id="sync-dot"></span>
+            <span id="sync-text">Cài đặt đã đồng bộ</span>
+          </div>
+          <div class="footer-btns">
+            <button class="btn-secondary" id="btn-revert" onclick="revertDraft()" disabled data-i18n="revert">Hoàn tác</button>
+            <button class="btn-primary" id="btn-save" onclick="saveDraft()" disabled data-i18n="save">Lưu cài đặt</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+  const NAV_TREE = [
+    {
+      id: "home",
+      type: "link",
+      path: "/",
+      icon: "home",
+      vi: "Trang Chủ",
+      en: "Home"
+    },
+    {
+      id: "guides",
+      type: "group",
+      icon: "compass",
+      vi: "Nhập Môn",
+      en: "Guides",
+      items: [
+        { path: "/guide?tab=basic", vi: "Lối Chơi & Quy Tắc", en: "Gameplay & Rules" },
+        { path: "/guide?tab=onboarding", vi: "Cẩm Nang Nhập Môn", en: "Beginner Guide" },
+        { path: "/mechanics", vi: "Từ Điển Cơ Chế", en: "Mechanics Glossary" },
+        { path: "/starter-lineups", vi: "Đội Hình Làm Quen", en: "Starter Lineups" },
+        { path: "/giftcode", vi: "Giftcode", en: "Gift Codes" },
+        { path: "/minigame", vi: "Minigame Tân Thủ", en: "Beginner Minigame" }
+      ]
+    },
+    {
+      id: "lineups",
+      type: "group",
+      icon: "flag",
+      vi: "Đội Hình & Meta",
+      en: "Lineups & Meta",
+      items: [
+        { path: "/lineups", vi: "Sao Chép Mã Đội Hình", en: "Copy Lineup Codes" },
+        { path: "/tier-list?tab=explore", vi: "BXH Chung", en: "Overall Tier List" },
+        { path: "/tier-list?tab=equipments", vi: "BXH Trang Bị", en: "Equipment Tier List" },
+        { path: "/tier-list?tab=commanders", vi: "Tier List Kỳ Thủ", en: "Chessplayer Tier List" },
+        { path: "/tier-list?tab=heros", vi: "BXH Tướng", en: "Hero Tier List" },
+        { path: "/tier-list?tab=talents", vi: "BXH Thiên Phú", en: "Talent Tier List" },
+        { path: "/tier-list?tab=combo", vi: "Combo Tướng + Trang bị", en: "Hero + Equipment Combos" }
+      ]
+    },
+    {
+      id: "gallery",
+      type: "group",
+      icon: "gallery",
+      vi: "Bách Khoa Toàn Thư",
+      en: "Gallery",
+      items: [
+        { path: "/explore/hero-catalog", vi: "Tướng", en: "Heroes" },
+        { path: "/explore/equipment-catalog", vi: "Trang Bị", en: "Equipment" },
+        { path: "/explore/talent-catalog", vi: "Thiên Phú", en: "Talents" },
+        { path: "/explore/effect-catalog", vi: "Thẻ Hiệu Ứng", en: "Effect Cards" },
+        { path: "/players", vi: "Hồ Sơ Kỳ Thủ", en: "Chessplayers" },
+        { path: "/achievements", vi: "Bảng Thành Tựu", en: "Achievements" }
+      ]
+    },
+    {
+      id: "tools",
+      type: "group",
+      icon: "wrench",
+      vi: "Công Cụ",
+      en: "Tools",
+      items: [
+        { path: "/team-builder", vi: "Xây đội hình", en: "Team Builder" },
+        { path: "/guide-builder", vi: "Tạo Cẩm Nang", en: "Guide Builder" },
+        { path: "/tier-builder", vi: "Tạo Bảng Xếp Hạng", en: "Tier Maker" },
+        { path: "/dream-deck", vi: "Bộ Bài Trang Chu", en: "Dream Deck" },
+        { path: "/analysis/equipment-value", vi: "Định Giá Trang Bị", en: "Equipment Value" },
+        { path: "/analysis/dps", vi: "Thử Sát Thương (DPS)", en: "DPS Calculator" },
+        { path: "/analysis/draw", vi: "Mô Phỏng Rút Thẻ", en: "Draw Simulator" }
+      ]
+    },
+    {
+      id: "modes",
+      type: "group",
+      icon: "flame",
+      vi: "Chế Độ",
+      en: "Modes",
+      items: [
+        { path: "/modes/diamond-frenzy", vi: "Cuồng Triều Kim Cương", en: "Diamond Frenzy" },
+        { path: "/modes/diamond-frenzy?tab=ranking-packs", vi: "BXH Gói Khởi Đầu", en: "Starter Pack Ranking" }
+      ]
+    }
+  ];
+
+  const I18N = {
+    vi: {
+      reload: "Tải lại",
+      feedback: "Phản hồi",
+      settings_menu: "Cài đặt & Cập nhật",
+      bubble_title: "Bong bóng nổi",
+      bubble_on: "Đang bật",
+      bubble_off: "Đang tắt",
+      bubble_sub_on: "Nhấn để tắt",
+      bubble_sub_off: "Nhấn để bật",
+      language: "Ngôn ngữ",
+      open_web: "Mở trang web",
+      loading_title: "Đang nạp Cẩm Nang AceChess...",
+      loading_desc: "Đang kết nối tới covuonggia.vercel.app bằng Microsoft Edge WebView2.",
+      reload_title: "Đang tải lại Cẩm Nang...",
+      offline_title: "Không thể kết nối Cẩm Nang",
+      offline_desc: "Vui lòng kiểm tra lại đường truyền mạng rồi thử tải lại.",
+      retry_conn: "Thử kết nối lại",
+      settings_heading: "Cài đặt & Cập nhật",
+      settings_subheading: "Tùy chỉnh giao diện, phím tắt và hành vi trợ lý theo thói quen của bạn",
+      tab_general: "Cài đặt chung",
+      tab_hotkeys: "Phím tắt",
+      tab_updates: "Cập nhật",
+      tab_about: "Giới thiệu & Chẩn đoán",
+      theme_title: "Giao diện hiển thị",
+      theme_sub: "Áp dụng cho khung ứng dụng và menu bong bóng nổi",
+      theme_light: "Sáng",
+      theme_dark: "Tối",
+      theme_system: "Theo hệ thống",
+      pref_title: "Tùy chọn sử dụng",
+      pref_sub: "Trang mặc định, cửa sổ nổi và hành vi đóng cửa sổ",
+      default_route_title: "Trang mặc định khi mở",
+      default_route_desc: "Tự động nạp mục này mỗi lần khởi động ứng dụng",
+      close_action_title: "Khi đóng cửa sổ chính (✕)",
+      close_action_desc: "Kiểm soát việc giữ bong bóng chạy ngầm hay thoát hẳn tiến trình",
+      close_smart: "Thông minh (Ẩn nếu đang bật bong bóng)",
+      close_tray: "Luôn thu xuống khay hệ thống",
+      close_exit: "Thoát ứng dụng hoàn toàn",
+      bubble_start_title: "Tự bật bong bóng nổi khi mở app",
+      bubble_start_desc: "Hiển thị sẵn nút bong bóng trên màn hình để mở nhanh trong trận",
+      opacity_title: "Độ mờ cửa sổ nổi mặc định",
+      opacity_desc: "Giữ độ mờ phù hợp để quan sát được bàn cờ phía sau",
+      autostart_title: "Khởi động cùng Windows",
+      autostart_desc: "Tự mở trợ lý sau khi đăng nhập Windows",
+      hk_title: "Phím tắt toàn cục",
+      hk_sub: "Bật/ẩn nhanh cẩm nang ngay cả khi đang ở trong game",
+      hk_hint: "Nhấn vào ô bên phải rồi bấm tổ hợp phím mới (vd: Alt+Q, F9). Bấm Backspace để xóa, nhấn Lưu cài đặt để áp dụng.",
+      hk_overlay_title: "Mở / Ẩn cửa sổ nổi (In-Game)",
+      hk_overlay_desc: "Bật nhanh cửa sổ tra cứu cạnh bong bóng khi đang chơi",
+      hk_main_title: "Mở / Ẩn cửa sổ chính",
+      hk_main_desc: "Thu gọn hoặc gọi lại giao diện desktop đầy đủ",
+      hk_bubble_title: "Bật / Tắt bong bóng nổi",
+      hk_bubble_desc: "Hiện hoặc ẩn nút bong bóng tròn trên màn hình",
+      hk_unassigned: "Chưa gán",
+      check_updates: "Kiểm tra cập nhật",
+      checking_updates: "Đang kiểm tra phiên bản mới...",
+      open_release: "Tải bản mới",
+      update_cur: "Phiên bản hiện tại: v",
+      update_sub_default: "Kiểm tra bản phát hành mới từ GitHub Releases",
+      update_new: "Đã có bản mới: v",
+      update_latest: "Bạn đang dùng bản mới nhất (v{v})",
+      update_latest_sub: "Không có bản cập nhật nào mới hơn.",
+      update_err: "Tạm thời chưa kiểm tra được cập nhật",
+      update_pref_title: "Tùy chọn cập nhật",
+      update_pref_sub: "Kiểm tra âm thầm khi mở app, không làm phiền khi đang chơi",
+      autocheck_title: "Tự kiểm tra cập nhật khi khởi động",
+      autocheck_desc: "Hiển thị thông báo nhẹ trong mục Cài đặt khi có phiên bản mới",
+      about_sub: "Cẩm nang tra cứu & Trợ lý bong bóng nổi in-game cho Cờ Vương Giả",
+      exe_location: "Vị trí tệp chương trình",
+      open_folder: "Mở thư mục chứa app",
+      diag_title: "Chẩn đoán & Bảo trì",
+      diag_sub: "Xuất nhật ký để kiểm tra lỗi hoặc thoát hoàn toàn ứng dụng",
+      export_diag: "Xuất nhật ký chẩn đoán",
+      exit_app: "Thoát ứng dụng",
+      diag_saved: "Đã lưu báo cáo chẩn đoán tại: ",
+      display_tip_title: "Gợi ý hiển thị khi chơi game",
+      display_tip_sub: "Khuyên dùng chế độ Cửa sổ (Windowed) hoặc Toàn màn hình không viền (Borderless)",
+      display_tip_body: "Một số game/giả lập ở chế độ Exclusive Fullscreen có thể che cửa sổ nổi của Windows. Chuyển game sang Borderless Fullscreen hoặc Windowed và nhấn <strong>{hk}</strong> để bật/tắt nhanh Cẩm Nang ngay trên màn hình trận đấu.",
+      synced: "Cài đặt đã đồng bộ",
+      dirty: "Có thay đổi chưa lưu",
+      revert: "Hoàn tác",
+      save: "Lưu cài đặt"
+    },
+    en: {
+      reload: "Reload",
+      feedback: "Feedback",
+      settings_menu: "Settings & Updates",
+      bubble_title: "Floating Bubble",
+      bubble_on: "Active",
+      bubble_off: "Off",
+      bubble_sub_on: "Click to turn off",
+      bubble_sub_off: "Click to enable",
+      language: "Language",
+      open_web: "Open Website",
+      loading_title: "Loading AceChess Wiki...",
+      loading_desc: "Connecting to covuonggia.vercel.app via Microsoft Edge WebView2.",
+      reload_title: "Reloading AceChess Wiki...",
+      offline_title: "Unable to connect to Wiki",
+      offline_desc: "Please check your internet connection and try again.",
+      retry_conn: "Retry Connection",
+      settings_heading: "Settings & Updates",
+      settings_subheading: "Customize theme, global hotkeys, and assistant behavior",
+      tab_general: "General",
+      tab_hotkeys: "Hotkeys",
+      tab_updates: "Updates",
+      tab_about: "About & Diagnostics",
+      theme_title: "Appearance",
+      theme_sub: "Applies to the main shell and floating bubble menu",
+      theme_light: "Light",
+      theme_dark: "Dark",
+      theme_system: "System",
+      pref_title: "Preferences",
+      pref_sub: "Default start page, overlay opacity, and window close behavior",
+      default_route_title: "Default start page",
+      default_route_desc: "Automatically open this section on launch",
+      close_action_title: "When closing main window (✕)",
+      close_action_desc: "Choose whether closing keeps the floating bubble alive or exits completely",
+      close_smart: "Smart (Hide if bubble is enabled)",
+      close_tray: "Always minimize to system tray",
+      close_exit: "Exit application completely",
+      bubble_start_title: "Show floating bubble on startup",
+      bubble_start_desc: "Keep the floating quick-access bubble ready for matches",
+      opacity_title: "Default overlay opacity",
+      opacity_desc: "Adjust transparency so you can still see the board behind",
+      autostart_title: "Launch with Windows",
+      autostart_desc: "Start assistant automatically when signing in to Windows",
+      hk_title: "Global Hotkeys",
+      hk_sub: "Toggle the handbook overlay instantly while in-game",
+      hk_hint: "Click a box on the right and press your key combination (e.g. Alt+Q, F9). Press Backspace to clear, then Save.",
+      hk_overlay_title: "Toggle Floating Overlay (In-Game)",
+      hk_overlay_desc: "Quickly open or hide the floating guide window",
+      hk_main_title: "Show / Hide Main Window",
+      hk_main_desc: "Restore or minimize the full desktop window",
+      hk_bubble_title: "Toggle Floating Bubble",
+      hk_bubble_desc: "Show or hide the circular floating button",
+      hk_unassigned: "Unassigned",
+      check_updates: "Check for Updates",
+      checking_updates: "Checking latest release...",
+      open_release: "Download Update",
+      update_cur: "Current version: v",
+      update_sub_default: "Check latest release from GitHub Releases",
+      update_new: "New version available: v",
+      update_latest: "You are on the latest version (v{v})",
+      update_latest_sub: "No newer release is available.",
+      update_err: "Unable to check for updates right now",
+      update_pref_title: "Update Preferences",
+      update_pref_sub: "Check quietly on startup without interrupting matches",
+      autocheck_title: "Check updates automatically on startup",
+      autocheck_desc: "Show update status inside Settings when a new release is available",
+      about_sub: "Strategy Wiki & In-Game Floating Assistant for Honor of Kings Chess",
+      exe_location: "Executable path",
+      open_folder: "Open App Folder",
+      diag_title: "Diagnostics & Maintenance",
+      diag_sub: "Export diagnostic logs or exit the application cleanly",
+      export_diag: "Export Diagnostics",
+      exit_app: "Exit Application",
+      diag_saved: "Diagnostic report saved to: ",
+      display_tip_title: "In-Game Display Tip",
+      display_tip_sub: "Windowed or Borderless Fullscreen mode is recommended",
+      display_tip_body: "Exclusive Fullscreen games may hide floating Windows overlays. Switch your game to Borderless Fullscreen or Windowed mode and press <strong>{hk}</strong> to toggle the handbook anytime.",
+      synced: "Settings synced",
+      dirty: "Unsaved changes",
+      revert: "Revert",
+      save: "Save Settings"
+    }
+  };
+
+  function iconSvg(name, cls = "") {
+    const paths = {
+      home: `<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>`,
+      compass: `<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>`,
+      flag: `<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>`,
+      gallery: `<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>`,
+      wrench: `<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>`,
+      flame: `<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>`,
+      chevron: `<polyline points="6 9 12 15 18 9"/>`
+    };
+    return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name] || ""}</svg>`;
+  }
+
+  let appState = {
+    version: "2.2.0",
+    exePath: "",
+    effectiveTheme: "light",
+    bubbleVisible: true,
+    activeRoute: "/",
+    inSettings: false,
+    settings: { language: "vi", expanded_groups: [] },
+    hotkeyStatus: {}
+  };
+  let draftSettings = null;
+  let dirty = false;
+  let releaseUrl = "https://github.com/LuanLuftwaffe/acechess-wiki-app/releases";
+
+  function curLang() {
+    return (appState.settings && appState.settings.language === "en") ? "en" : "vi";
+  }
+
+  function t(key) {
+    const lang = curLang();
+    return (I18N[lang] && I18N[lang][key]) || I18N.vi[key] || key;
+  }
+
+  function findRouteLabel(path) {
+    for (const node of NAV_TREE) {
+      if (node.type === "link" && node.path === path) return node[curLang()];
+      if (node.type === "group") {
+        const hit = node.items.find(it => it.path === path);
+        if (hit) return hit[curLang()];
+      }
+    }
+    return curLang() === "en" ? "Wiki" : "Cẩm Nang";
+  }
+
+  function send(cmd, payload = {}) {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(JSON.stringify({ cmd, ...payload }));
+    }
+  }
+
+  function startWindowDrag(e) {
+    if (e.button === 0 && !e.target.closest("button")) {
+      send("win_drag");
+    }
+  }
+
+  function openExternal(url) {
+    send("open_external", { url });
+  }
+
+  function openWebsite() {
+    const url = curLang() === "en" ? "https://covuonggia.vercel.app/?lang=en" : "https://covuonggia.vercel.app/?lang=vi";
+    openExternal(url);
+  }
+
+  function renderSidebarNav() {
+    const container = document.getElementById("sidebar-nav");
+    const expanded = new Set((appState.settings && appState.settings.expanded_groups) || []);
+    const lang = curLang();
+    let html = "";
+
+    for (const node of NAV_TREE) {
+      if (node.type === "link") {
+        const isActive = !appState.inSettings && appState.activeRoute === node.path;
+        html += `<button class="nav-item ${isActive ? "active" : ""}" data-route="${node.path}" onclick="selectRoute('${node.path}')">
+          ${iconSvg(node.icon)}
+          <span>${node[lang]}</span>
+        </button>`;
+      } else {
+        const isOpen = expanded.has(node.id);
+        const hasActive = !appState.inSettings && node.items.some(it => it.path === appState.activeRoute);
+        html += `<div class="dd-group ${isOpen ? "is-open" : ""}" data-group="${node.id}">
+          <button class="dd-trigger ${isOpen ? "is-open" : ""} ${hasActive ? "has-active" : ""}" onclick="toggleGroup('${node.id}')">
+            ${iconSvg(node.icon, "dd-icon")}
+            <span class="dd-label">${node[lang]}</span>
+            ${iconSvg("chevron", "dd-chevron")}
+          </button>
+          <div class="dd-list">
+            ${node.items.map(it => {
+              const subActive = !appState.inSettings && appState.activeRoute === it.path;
+              return `<button class="dd-subitem ${subActive ? "active" : ""}" onclick="selectRoute('${it.path}')">${it[lang]}</button>`;
+            }).join("")}
+          </div>
+        </div>`;
+      }
+    }
+    container.innerHTML = html;
+  }
+
+  function toggleGroup(groupId) {
+    appState.settings = appState.settings || {};
+    const list = Array.isArray(appState.settings.expanded_groups) ? [...appState.settings.expanded_groups] : [];
+    const idx = list.indexOf(groupId);
+    if (idx >= 0) list.splice(idx, 1);
+    else list.push(groupId);
+    appState.settings.expanded_groups = list;
+    if (draftSettings) draftSettings.expanded_groups = [...list];
+    renderSidebarNav();
+    send("save_expanded_groups", { groups: list });
+  }
+
+  function selectRoute(path) {
+    appState.inSettings = false;
+    appState.activeRoute = path;
+    document.getElementById("nav-settings").classList.remove("active");
+    document.getElementById("settings-view").classList.remove("active");
+    document.getElementById("wiki-stage").classList.remove("hidden");
+    document.getElementById("btn-reload-wiki").style.display = "inline-flex";
+    document.getElementById("breadcrumb-text").textContent = findRouteLabel(path);
+    renderSidebarNav();
+    send("navigate_wiki", { path });
+  }
+
+  function openSettings(tabName) {
+    appState.inSettings = true;
+    document.getElementById("nav-settings").classList.add("active");
+    document.getElementById("wiki-stage").classList.add("hidden");
+    document.getElementById("settings-view").classList.add("active");
+    document.getElementById("btn-reload-wiki").style.display = "none";
+    document.getElementById("breadcrumb-text").textContent = t("settings_menu");
+    renderSidebarNav();
+    if (tabName) switchTab(tabName);
+    send("show_settings");
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + tabName));
+    const showFooter = tabName === "general" || tabName === "hotkeys";
+    document.getElementById("settings-footer").style.display = showFooter ? "flex" : "none";
+  }
+
+  function setLanguage(lang) {
+    if (lang !== "vi" && lang !== "en") return;
+    appState.settings.language = lang;
+    if (draftSettings) draftSettings.language = lang;
+    applyTranslations();
+    send("set_language", { language: lang });
+  }
+
+  function applyTranslations() {
+    const lang = curLang();
+    document.documentElement.lang = lang;
+    document.getElementById("lang-vi").classList.toggle("active", lang === "vi");
+    document.getElementById("lang-en").classList.toggle("active", lang === "en");
+
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      const k = el.getAttribute("data-i18n");
+      if (k) el.textContent = t(k);
+    });
+
+    // Rebuild selects with localized labels keeping current draft value
+    const defSel = document.getElementById("cfg-default-route");
+    const curDef = (draftSettings && draftSettings.default_route) || defSel.value || "/";
+    const routeOpts = [
+      { value: "/", vi: "Trang Chủ", en: "Home" },
+      { value: "/lineups", vi: "Sao Chép Mã Đội Hình", en: "Copy Lineup Codes" },
+      { value: "/explore/hero-catalog", vi: "Tướng", en: "Heroes" },
+      { value: "/explore/equipment-catalog", vi: "Trang Bị", en: "Equipment" },
+      { value: "/team-builder", vi: "Xây đội hình", en: "Team Builder" }
+    ];
+    defSel.innerHTML = routeOpts.map(o => `<option value="${o.value}">${o[lang]}</option>`).join("");
+    defSel.value = curDef;
+
+    const closeSel = document.getElementById("cfg-close-action");
+    const curClose = (draftSettings && draftSettings.close_action) || closeSel.value || "smart";
+    closeSel.innerHTML = [
+      { value: "smart", text: t("close_smart") },
+      { value: "tray", text: t("close_tray") },
+      { value: "exit", text: t("close_exit") }
+    ].map(o => `<option value="${o.value}">${o.text}</option>`).join("");
+    closeSel.value = curClose;
+
+    const hkOverlay = (draftSettings && draftSettings.hotkeys && draftSettings.hotkeys.toggle_overlay) || "Alt+Q";
+    document.getElementById("display-tip-body").innerHTML = t("display_tip_body").replace("{hk}", hkOverlay);
+
+    document.getElementById("stage-title").textContent = t("loading_title");
+    document.getElementById("stage-desc").textContent = t("loading_desc");
+    document.getElementById("update-title").textContent = t("update_cur") + appState.version;
+    document.getElementById("update-sub").textContent = t("update_sub_default");
+    document.getElementById("sync-text").textContent = dirty ? t("dirty") : t("synced");
+
+    document.getElementById("breadcrumb-text").textContent = appState.inSettings
+      ? t("settings_menu")
+      : findRouteLabel(appState.activeRoute);
+
+    updateBubbleUI(appState.bubbleVisible);
+    renderSidebarNav();
+    applyHotkeyLabels();
+  }
+
+  function applyHotkeyLabels() {
+    if (!draftSettings) return;
+    const hks = draftSettings.hotkeys || {};
+    ["toggle_overlay", "toggle_main", "toggle_bubble"].forEach(k => {
+      document.getElementById("hk-val-" + k).textContent = hks[k] || t("hk_unassigned");
+    });
+  }
+
+  function reloadWiki() {
+    document.getElementById("stage-title").textContent = t("reload_title");
+    document.getElementById("stage-retry").style.display = "none";
+    send("reload_wiki");
+  }
+
+  function quickToggleTheme() {
+    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    if (draftSettings) draftSettings.theme = next;
+    send("quick_set_theme", { theme: next });
+  }
+
+  function setDraftTheme(themeVal) {
+    if (!draftSettings) return;
+    draftSettings.theme = themeVal;
+    renderThemeCards();
+    markDirty();
+  }
+
+  function renderThemeCards() {
+    const chosen = (draftSettings && draftSettings.theme) || "system";
+    document.querySelectorAll(".theme-card").forEach(c => {
+      c.classList.toggle("active", c.dataset.themeChoice === chosen);
+    });
+  }
+
+  function onOpacityInput() {
+    const v = document.getElementById("cfg-opacity").value;
+    document.getElementById("cfg-opacity-val").textContent = v + "%";
+    markDirty();
+  }
+
+  function markDirty() {
+    dirty = true;
+    document.getElementById("sync-dot").classList.add("dirty");
+    document.getElementById("sync-text").textContent = t("dirty");
+    document.getElementById("btn-save").disabled = false;
+    document.getElementById("btn-revert").disabled = false;
+  }
+
+  function clearDirty() {
+    dirty = false;
+    document.getElementById("sync-dot").classList.remove("dirty");
+    document.getElementById("sync-text").textContent = t("synced");
+    document.getElementById("btn-save").disabled = true;
+    document.getElementById("btn-revert").disabled = true;
+  }
+
+  function applyDraftToForm() {
+    if (!draftSettings) return;
+    renderThemeCards();
+    document.getElementById("cfg-default-route").value = draftSettings.default_route || "/";
+    document.getElementById("cfg-close-action").value = draftSettings.close_action || "smart";
+    document.getElementById("cfg-bubble-start").checked = !!draftSettings.bubble_enabled_on_start;
+    const op = draftSettings.widget_opacity || 92;
+    document.getElementById("cfg-opacity").value = op;
+    document.getElementById("cfg-opacity-val").textContent = op + "%";
+    document.getElementById("cfg-autostart").checked = !!draftSettings.auto_start;
+    document.getElementById("cfg-autocheck-update").checked = draftSettings.auto_check_updates !== false;
+    applyHotkeyLabels();
+    const hkOverlay = (draftSettings.hotkeys && draftSettings.hotkeys.toggle_overlay) || "Alt+Q";
+    document.getElementById("display-tip-body").innerHTML = t("display_tip_body").replace("{hk}", hkOverlay);
+    clearDirty();
+  }
+
+  function saveDraft() {
+    if (!draftSettings) return;
+    draftSettings.default_route = document.getElementById("cfg-default-route").value;
+    draftSettings.close_action = document.getElementById("cfg-close-action").value;
+    draftSettings.bubble_enabled_on_start = document.getElementById("cfg-bubble-start").checked;
+    draftSettings.widget_opacity = parseInt(document.getElementById("cfg-opacity").value, 10) || 92;
+    draftSettings.auto_start = document.getElementById("cfg-autostart").checked;
+    draftSettings.auto_check_updates = document.getElementById("cfg-autocheck-update").checked;
+    draftSettings.language = curLang();
+    draftSettings.expanded_groups = (appState.settings && appState.settings.expanded_groups) || [];
+    send("save_settings", { settings: draftSettings });
+  }
+
+  function revertDraft() {
+    draftSettings = JSON.parse(JSON.stringify(appState.settings));
+    applyDraftToForm();
+  }
+
+  function listenHotkey(box) {
+    document.querySelectorAll(".hotkey-box").forEach(b => b.classList.remove("listening"));
+    box.classList.add("listening");
+    box.focus();
+  }
+
+  function clearHotkey(e, keyName) {
+    e.stopPropagation();
+    if (!draftSettings) return;
+    draftSettings.hotkeys = draftSettings.hotkeys || {};
+    draftSettings.hotkeys[keyName] = "";
+    document.getElementById("hk-val-" + keyName).textContent = t("hk_unassigned");
+    markDirty();
+  }
+
+  function captureHotkey(e, box) {
+    e.preventDefault();
+    e.stopPropagation();
+    const keyName = box.dataset.hk;
+    if (e.key === "Backspace") {
+      clearHotkey(e, keyName);
+      box.classList.remove("listening");
+      return;
+    }
+    if (e.key === "Escape") {
+      box.classList.remove("listening");
+      return;
+    }
+    if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) return;
+
+    const parts = [];
+    if (e.ctrlKey) parts.push("Ctrl");
+    if (e.altKey) parts.push("Alt");
+    if (e.shiftKey) parts.push("Shift");
+
+    let k = e.key;
+    if (k === " ") k = "Space";
+    else if (k.length === 1) k = k.toUpperCase();
+    else if (k.startsWith("Arrow")) k = k.replace("Arrow", "");
+
+    const isFn = /^F\d{1,2}$/i.test(k);
+    if (parts.length === 0 && !isFn) return;
+
+    parts.push(k);
+    const combo = parts.join("+");
+    draftSettings.hotkeys = draftSettings.hotkeys || {};
+    draftSettings.hotkeys[keyName] = combo;
+    document.getElementById("hk-val-" + keyName).textContent = combo;
+    box.classList.remove("listening");
+    markDirty();
+  }
+
+  function checkUpdates() {
+    document.getElementById("btn-check-update").disabled = true;
+    document.getElementById("update-sub").textContent = t("checking_updates");
+    send("check_updates");
+  }
+
+  window.receiveHostEvent = function(evt) {
+    if (!evt || !evt.type) return;
+    if (evt.type === "init_state") {
+      appState = { ...appState, ...evt.state };
+      draftSettings = JSON.parse(JSON.stringify(appState.settings));
+      document.documentElement.setAttribute("data-theme", appState.effectiveTheme || "light");
+      document.getElementById("top-version").textContent = "v" + appState.version;
+      document.getElementById("settings-version").textContent = "v" + appState.version;
+      document.getElementById("about-ver").textContent = "v" + appState.version;
+      document.getElementById("about-exe-path").textContent = appState.exePath || "-";
+      applyTranslations();
+      renderHotkeyStatus(appState.hotkeyStatus || {});
+      applyDraftToForm();
+      if (evt.initialRoute) {
+        selectRoute(evt.initialRoute);
+      }
+    } else if (evt.type === "theme_changed") {
+      document.documentElement.setAttribute("data-theme", evt.effectiveTheme);
+    } else if (evt.type === "language_changed") {
+      appState.settings.language = evt.language;
+      if (draftSettings) draftSettings.language = evt.language;
+      renderHotkeyStatus(evt.hotkeyStatus || appState.hotkeyStatus || {});
+      applyTranslations();
+    } else if (evt.type === "bubble_state") {
+      updateBubbleUI(evt.visible);
+    } else if (evt.type === "settings_saved") {
+      appState.settings = evt.settings;
+      draftSettings = JSON.parse(JSON.stringify(evt.settings));
+      renderHotkeyStatus(evt.hotkeyStatus || {});
+      applyTranslations();
+      applyDraftToForm();
+    } else if (evt.type === "wiki_nav_failed") {
+      document.getElementById("stage-title").textContent = t("offline_title");
+      document.getElementById("stage-desc").textContent = t("offline_desc");
+      document.getElementById("stage-retry").style.display = "inline-flex";
+    } else if (evt.type === "update_result") {
+      document.getElementById("btn-check-update").disabled = false;
+      const r = evt.result || {};
+      const btnOpen = document.getElementById("btn-open-release");
+      if (r.ok && r.has_update) {
+        document.getElementById("update-title").textContent = t("update_new") + r.latest_version;
+        document.getElementById("update-sub").textContent = `v${r.current_version} • ${r.published_at || ""}`;
+        releaseUrl = r.html_url || releaseUrl;
+        btnOpen.style.display = "inline-flex";
+      } else if (r.ok) {
+        document.getElementById("update-title").textContent = t("update_latest").replace("{v}", r.current_version);
+        document.getElementById("update-sub").textContent = t("update_latest_sub");
+        btnOpen.style.display = "none";
+      } else {
+        document.getElementById("update-title").textContent = t("update_err");
+        document.getElementById("update-sub").textContent = r.error || t("offline_desc");
+        releaseUrl = r.html_url || releaseUrl;
+        btnOpen.style.display = "inline-flex";
+      }
+    } else if (evt.type === "diag_exported") {
+      const el = document.getElementById("diag-msg");
+      el.textContent = t("diag_saved") + evt.path;
+      el.style.display = "block";
+    } else if (evt.type === "open_settings_tab") {
+      openSettings(evt.tab || "general");
+    }
+  };
+
+  function updateBubbleUI(visible) {
+    appState.bubbleVisible = !!visible;
+    const card = document.getElementById("btn-bubble-toggle");
+    const pill = document.getElementById("bubble-pill");
+    const sub = document.getElementById("bubble-sub");
+    card.classList.toggle("is-on", !!visible);
+    pill.textContent = visible ? t("bubble_on") : t("bubble_off");
+    sub.textContent = visible ? t("bubble_sub_on") : t("bubble_sub_off");
+  }
+
+  function renderHotkeyStatus(map) {
+    appState.hotkeyStatus = map || {};
+    ["toggle_overlay", "toggle_main", "toggle_bubble"].forEach(k => {
+      const el = document.getElementById("hk-status-" + k);
+      const info = map[k];
+      if (!el || !info) return;
+      el.textContent = info.message || "";
+      el.className = "hk-status " + (info.ok ? "ok" : "err");
+    });
+  }
+
+  function reportContentBounds() {
+    const mc = document.getElementById("main-content");
+    if (!mc) return;
+    const r = mc.getBoundingClientRect();
+    send("layout_wiki_bounds", {
+      left: r.left,
+      top: r.top,
+      width: r.width,
+      height: r.height,
+      vw: window.innerWidth,
+      vh: window.innerHeight
+    });
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const mc = document.getElementById("main-content");
+    if (mc && window.ResizeObserver) {
+      new ResizeObserver(() => reportContentBounds()).observe(mc);
+    }
+    window.addEventListener("resize", reportContentBounds);
+    reportContentBounds();
+    send("shell_ready");
+  });
+</script>
+</body>
+</html>

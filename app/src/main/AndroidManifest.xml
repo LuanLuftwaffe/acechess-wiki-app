@@ -13,15 +13,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Quyền mở hộp thoại gỡ cài đặt Add-on -->
-    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-
-    <!-- Quyền giao tiếp với Add-on Patcher (cùng chữ ký số Keystore) -->
-    <uses-permission android:name="com.acechess.viethoa.permission.ACCESS_PATCHER" />
-
+    <!-- Quyền giao tiếp với các gói game được tra cứu -->
     <!-- Package Visibility trên Android 11+ -->
     <queries>
-        <package android:name="com.acechess.viethoa.patcher" />
         <package android:name="com.tencent.tmgp.playhok" />
         <package android:name="com.tencent.tmgp.osgame" />
     </queries>

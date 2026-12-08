@@ -14,24 +14,19 @@ import com.acechess.viethoa.service.bubble.FloatingBubbleService
 
 class WebAppInterface(
     private val context: Context? = null,
-    private val getCurrentUrl: () -> String?,
-    private val onOpenViethoaTab: () -> Unit = {}
+    private val getCurrentUrl: () -> String?
 ) {
     companion object {
         private const val TAG = "WebAppInterface"
         const val ERROR_UNAUTHORIZED_ORIGIN = "{\"error\":\"unauthorized_origin\"}"
+        private val GAME_PACKAGES = listOf(
+            "com.tencent.tmgp.osgame",
+            "com.tencent.tmgp.playhok"
+        )
 
         private fun logW(tag: String, msg: String) {
             try {
                 Log.w(tag, msg)
-            } catch (_: Throwable) {
-                // Ignore in unmocked JVM unit tests
-            }
-        }
-
-        private fun logE(tag: String, msg: String, tr: Throwable? = null) {
-            try {
-                if (tr != null) Log.e(tag, msg, tr) else Log.e(tag, msg)
             } catch (_: Throwable) {
                 // Ignore in unmocked JVM unit tests
             }
@@ -47,11 +42,13 @@ class WebAppInterface(
     }
 
     private fun isGameInstalled(ctx: Context): Boolean {
-        return try {
-            ctx.packageManager.getPackageInfo("com.tencent.tmgp.playhok", 0)
-            true
-        } catch (_: Throwable) {
-            false
+        return GAME_PACKAGES.any { pkg ->
+            try {
+                ctx.packageManager.getPackageInfo(pkg, 0)
+                true
+            } catch (_: Throwable) {
+                false
+            }
         }
     }
 
@@ -158,8 +155,6 @@ class WebAppInterface(
             logW(TAG, "Blocked openViethoaTab from unauthorized origin: ${getCurrentUrl()}")
             return
         }
-        mainHandler?.post {
-            onOpenViethoaTab()
-        }
+        // No-op: App Cẩm Nang đã tách riêng khỏi Add-on Patcher
     }
 }

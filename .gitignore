@@ -12,24 +12,7 @@ dist/*
 build/
 app/build/
 local.properties
-android_companion/build/
-decompiled_base/build/
 scripts/desktop_app/build/
-*.spec
-
-# Heavy original/temporary dumps and backups
-backups/
-extracted/
-dumps/
-ui_extract/
-decompiled_vi/
-decompiled_xxhdpi/
-
-# HoK Ace specific patcher files and huge reverse-engineering game assets
-patchers/
-docs/reverse-engineering/hok_vi_pack_pc/
-docs/reverse-engineering/hok_vi_pack_android/
-docs/upstream_data/*.zip
 
 # Python & System caches
 __pycache__/

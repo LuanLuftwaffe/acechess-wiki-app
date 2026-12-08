@@ -13,10 +13,10 @@ Hệ sinh thái ứng dụng tra cứu Cẩm Nang chiến thuật trực tuyến
 - **Bảo Mật & An Toàn 100%**: Thuần tra cứu thông tin và hiển thị overlay, không can thiệp hệ thống hay can thiệp bộ nhớ game.
 
 ### 💻 2. Ứng Dụng Windows Desktop (`AceChess_Wiki.exe`)
-- **Hiệu Năng WebView2 Mượt Mà**: Tra cứu Cẩm Nang độc lập, tải nhanh tức thì trên nền tảng Microsoft Edge WebView2 hiện đại.
-- **Cửa Sổ Tiêu Chuẩn & Trợ Lý Bong Bóng**: Hỗ trợ cửa sổ tiêu chuẩn Windows (Snap Layouts, thu nhỏ, phóng to) và chế độ bong bóng nổi in-game.
-- **Khởi Động Tức Thì**: Không yêu cầu quyền Quản trị viên (UAC Admin).
-- **Hỗ Trợ Ngoại Tuyến**: Tự động hiển thị trang đệm khi mất mạng và tự kết nối lại khi có mạng (`F5` hoặc `Ctrl+R` để tải lại).
+- **Giao Diện Hợp Nhất Hiện Đại**: Tích hợp Sidebar 6 chuyên mục (Trang Chủ + 5 dropdown Nhập Môn, Đội Hình & Meta, Bách Khoa Toàn Thư, Công Cụ, Chế Độ), chuyển đổi ngôn ngữ **VI | EN** đồng bộ với trang web, và chế độ Trợ lý Bong bóng nổi trong cùng 1 ứng dụng duy nhất.
+- **Tiện Ích Thực Chiến In-Game**: Hỗ trợ phím tắt toàn cục (`Alt+Q` mặc định, tùy biến được), menu bong bóng 5 dropdown + đổi ngôn ngữ nhanh, chỉnh độ mờ (`30%–100%`), ghim trên cùng và tự lưu vị trí/kích thước cửa sổ.
+- **Tùy Biến & Tự Động Hóa**: Giao diện Sáng / Tối / Theo hệ thống, khởi động cùng Windows, kiểm tra cập nhật từ GitHub Releases và xuất nhật ký chẩn đoán.
+- **Khởi Động Tức Thì & Thoát Sạch**: Không yêu cầu quyền Quản trị viên (UAC Admin), kiểm soát hành vi đóng cửa sổ (`Thông minh` / `Khay hệ thống` / `Thoát hẳn`) và dọn sạch WebView2 khi thoát.
 
 ---
 
@@ -26,8 +26,8 @@ Tải trực tiếp bản phát hành mới nhất tại mục [Releases](https:
 
 | Nền tảng | Tên file | Mô tả | Dung lượng |
 |---|---|---|---|
-| **Android** | [`AceChess_Wiki.apk`](https://github.com/LuanLuftwaffe/acechess-wiki-app/releases/download/v2.1.0/AceChess_Wiki.apk) | Cài đặt cho điện thoại / máy tính bảng Android (Android 8.0+) | ~13.8 MB |
-| **Windows** | [`AceChess_Wiki.exe`](https://github.com/LuanLuftwaffe/acechess-wiki-app/releases/download/v2.1.0/AceChess_Wiki.exe) | Chạy trực tiếp trên Windows 10 / 11 (64-bit) | ~17.5 MB |
+| **Android** | [`AceChess_Wiki.apk`](https://github.com/LuanLuftwaffe/acechess-wiki-app/releases/download/v2.2.0/AceChess_Wiki.apk) | Cài đặt cho điện thoại / máy tính bảng Android (Android 8.0+, bản v2.1.0) | ~13.8 MB |
+| **Windows** | [`AceChess_Wiki.exe`](https://github.com/LuanLuftwaffe/acechess-wiki-app/releases/download/v2.2.0/AceChess_Wiki.exe) | Chạy trực tiếp trên Windows 10 / 11 (64-bit, bản hợp nhất v2.2.0) | ~37.6 MB |
 
 ---
 
@@ -52,8 +52,8 @@ Tải trực tiếp bản phát hành mới nhất tại mục [Releases](https:
 
 ### 3. Đóng Gói Windows Desktop EXE
 ```powershell
-# Biên dịch file EXE đóng gói độc lập qua PyInstaller
-pyinstaller scripts/desktop_app/AceChess_VietHoa_PC.spec
+# Biên dịch ứng dụng Windows hợp nhất -> dist/AceChess_Wiki.exe
+pyinstaller --noconfirm scripts/desktop_app/AceChess_Wiki.spec
 ```
 *File đầu ra được lưu tại `dist/AceChess_Wiki.exe`.*
 

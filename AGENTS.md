@@ -30,11 +30,10 @@ Luật tóm tắt:
 
 - Kiểm thử Android (Unit Test): `.\gradlew testDebugUnitTest`
 - Biên dịch APK Android Release: `.\gradlew assembleRelease`
-- Đóng gói Windows Desktop EXE: `pyinstaller scripts/desktop_app/AceChess_VietHoa_PC.spec`
-- Đóng gói Windows Floating Bubble EXE: `pyinstaller scripts/desktop_app/AceChess_Wiki_Bubble.spec`
+- Đóng gói Windows Desktop EXE: `pyinstaller --noconfirm scripts/desktop_app/AceChess_Wiki.spec`
 
 ## Ghi chú riêng
 
 - Dự án phục vụ tra cứu cẩm nang chiến thuật, tướng, trang bị game Cờ Vương Giả (AceChess).
 - Ứng dụng Android chạy dịch vụ bong bóng nổi `FloatingBubbleService` kết hợp WebView Jetpack Compose.
-- Ứng dụng Windows Desktop chạy giao diện bong bóng nổi `floating_bubble.py` kết hợp WebView2 WinForms trên STA thread.
+- Ứng dụng Windows Desktop hợp nhất giao diện chính (`app.py` + `desktop_shell.html` + `desktop_core.py`) và trợ lý bong bóng nổi (`floating_bubble.py`) trên WebView2 WinForms STA thread.

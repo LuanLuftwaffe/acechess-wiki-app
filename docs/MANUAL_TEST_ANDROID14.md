@@ -1,6 +1,6 @@
 # QUY TRÌNH KIỂM THỬ THỦ CÔNG TRÊN ANDROID 13 & 14 (MANUAL TEST CHECKLIST)
 
-> **Ứng dụng:** Ace Chess Trợ Lý & Việt Hoá (`com.acechess.viethoa`)  
+> **Ứng dụng:** AceChess Wiki (`com.acechess.viethoa`)  
 > **Lý do lập danh mục:** Môi trường kiểm thử tự động MEmu chạy Android 9 (API 28). Các chính sách đặc thù của Android 13 (API 33 - Quyền thông báo) và Android 14 (API 34 - Khai báo Foreground Service Type `specialUse`) không thể giả lập đầy đủ trên Android 9, do đó được đánh dấu là `NOT-TESTABLE` trong báo cáo tự động và cần kiểm thử thực tế trên thiết bị vật lý hoặc AVD Android 13/14.  
 
 ---
@@ -33,8 +33,8 @@
 
 | Mã TC | Tên kịch bản | Thao tác thực hiện | Kết quả kỳ vọng (Pass Criteria) | Trạng thái |
 |---|---|---|---|:---:|
-| **TC-A13-01** | Xin quyền thông báo lần đầu (Fresh Install) | 1. Cài đặt APK sạch trên Android 13/14.<br>2. Mở app lần đầu, bấm nút Bong bóng nổi ở Top Bar. | Hiển thị hộp thoại hệ thống: *"Cho phép Việt Hoá Game gửi thông báo cho bạn?"*. App không bị đơ hoặc văng. | [ ] |
-| **TC-A13-02** | Chấp nhận quyền thông báo | Bấm "Cho phép" (Allow) trên hộp thoại. | Bong bóng nổi xuất hiện. Xuất hiện thông báo cố định: *"AceChess Trợ Lý Đang Chạy"* với nút *"Đóng bong bóng"*. | [ ] |
+| **TC-A13-01** | Xin quyền thông báo lần đầu (Fresh Install) | 1. Cài đặt APK sạch trên Android 13/14.<br>2. Mở app lần đầu, bấm nút Bong bóng nổi ở Top Bar. | Hiển thị hộp thoại hệ thống xin quyền thông báo cho ứng dụng. App không bị đơ hoặc văng. | [ ] |
+| **TC-A13-02** | Chấp nhận quyền thông báo | Bấm "Cho phép" (Allow) trên hộp thoại. | Bong bóng nổi xuất hiện. Xuất hiện thông báo cố định: *"Bong bóng trợ lý Ace Chess đang chạy"*. | [ ] |
 | **TC-A13-03** | Từ chối quyền thông báo | Gỡ app, cài lại, bấm "Không cho phép" (Don't allow). | Bong bóng nổi vẫn xuất hiện trên màn hình bình thường (chỉ không hiện thông báo trên thanh trạng thái). Không crash. | [ ] |
 | **TC-A14-01** | Khởi chạy Foreground Service `specialUse` | Trên Android 14 (Pixel / OneUI 6 / HyperOS), bật bong bóng nổi. | Lệnh `startForegroundService` chạy thành công, không văng lỗi `ForegroundServiceTypeException`. | [ ] |
 | **TC-A14-02** | Đóng dịch vụ từ Notification Action | Kéo thanh thông báo xuống, bấm nút "Đóng bong bóng" ngay trên Notification. | Bong bóng biến mất khỏi màn hình, thông báo tự động thu hồi, service giải phóng bộ nhớ sạch sẽ. | [ ] |
@@ -46,4 +46,4 @@
 ## 3. BÁO CÁO KẾT QUẢ TEST & CHỮ KÝ NGHIỆM THU
 - **Người thực hiện test:** _____________________
 - **Thiết bị thử nghiệm:** (Model / Phiên bản Android OS / Bản vá bảo mật): _____________________
-- **Kết quả tổng kết:** [ ] ĐẠT 100%    [ ] PHÁT HIỆN LỖI (Ghi mã lỗi vào PARITY_BUGS.md)
+- **Kết quả tổng kết:** [ ] ĐẠT 100%    [ ] PHÁT HIỆN LỖI (Ghi chi tiết lỗi phát hiện được)

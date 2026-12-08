@@ -6,12 +6,12 @@
     android:orientation="vertical"
     android:background="@drawable/bg_floating_window">
 
-    <!-- Status Bar Spacer (Guarantees safe gap below phone clock/status bar) -->
+    <!-- Status Bar Spacer (Shown only when system status bar inset > 0) -->
     <View
         android:id="@+id/view_status_bar_spacer"
         android:layout_width="match_parent"
-        android:layout_height="24dp"
-        android:visibility="visible"
+        android:layout_height="0dp"
+        android:visibility="gone"
         android:background="#E6131B2E" />
 
     <!-- Top Bar: LoLChess Style Header (Title + Opacity Slider) -->
@@ -30,7 +30,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="AceChess Tool"
+            android:text="AceChess Wiki"
             android:textColor="@color/gold_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
