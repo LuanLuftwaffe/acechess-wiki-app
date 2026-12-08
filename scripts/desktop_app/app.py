@@ -43,12 +43,14 @@ from desktop_core import (
     HotkeyManager,
     build_wiki_url,
     check_latest_release,
+    download_release_exe,
     export_diagnostics,
     get_executable_path,
     load_settings,
     normalize_route,
     resolve_effective_theme,
     save_settings,
+    schedule_self_replace_and_relaunch,
     set_auto_start,
 )
 from floating_bubble import (
@@ -79,6 +81,8 @@ from System.Windows.Forms import (
     FormWindowState,
     NotifyIcon,
     Screen,
+    Timer,
+    ToolTipIcon,
 )
 from Microsoft.Web.WebView2.Core import CoreWebView2WebErrorStatus
 from Microsoft.Web.WebView2.WinForms import CoreWebView2CreationProperties, WebView2
@@ -422,7 +426,11 @@ class MainShellForm(Form):
         elif cmd == "save_settings":
             self.app_controller.update_settings(msg.get("settings") or {})
         elif cmd == "check_updates":
-            self.app_controller.trigger_update_check()
+            self.app_controller.trigger_update_check(silent_auto=False)
+        elif cmd == "download_update":
+            self.app_controller.trigger_update_download()
+        elif cmd == "ignore_update_version":
+            self.app_controller.ignore_update_version(msg.get("version", ""))
         elif cmd == "open_external":
             url = msg.get("url", "")
             if url.startswith(("http://", "https://")):
@@ -469,12 +477,21 @@ class UnifiedAppController:
         self.settings = load_settings()
         self.hotkey_manager = HotkeyManager()
         self.hotkey_status = {}
+        self.latest_update_info = None
+        self._notified_update_ver = None
+        self._is_downloading_update = False
 
         self.main_form = MainShellForm(self)
         self.bubble = FloatingBubbleForm(self)
         self.wiki_widget = WikiWidgetForm(self)
         self.popup_menu = BubblePopupForm(self)
         self.tray_icon = self._create_tray_icon()
+
+        self.update_timer = Timer()
+        self.update_timer.Interval = 6 * 60 * 60 * 1000  # 6 hours
+        self.update_timer.Tick += self._on_periodic_update_tick
+        if self.settings.get("auto_check_updates", True):
+            self.update_timer.Start()
 
     def _create_tray_icon(self):
         tray = NotifyIcon()
@@ -483,8 +500,17 @@ class UnifiedAppController:
         tray.Text = f"{APP_NAME} v{APP_VERSION}"
         tray.Visible = True
         tray.DoubleClick += lambda s, e: self.show_main_window()
+        tray.BalloonTipClicked += lambda s, e: self._open_updates_from_balloon()
         tray.MouseUp += self._on_tray_mouse_up
         return tray
+
+    def _open_updates_from_balloon(self):
+        self.show_main_window()
+        self.main_form.emit_to_shell({"type": "open_settings_tab", "tab": "updates"})
+
+    def _on_periodic_update_tick(self, sender, e):
+        if self.settings.get("auto_check_updates", True) and not self.is_exiting:
+            self.trigger_update_check(silent_auto=True)
 
     def _on_tray_mouse_up(self, sender, e):
         from System.Windows.Forms import Control, MouseButtons
@@ -540,7 +566,7 @@ class UnifiedAppController:
             }
         )
         if self.settings.get("auto_check_updates", True):
-            self.trigger_update_check()
+            self.trigger_update_check(silent_auto=True)
 
     def on_hotkey(self, hk_id: int):
         if hk_id == HotkeyManager.ID_TOGGLE_OVERLAY:
@@ -645,10 +671,17 @@ class UnifiedAppController:
             "bubble_enabled_on_start",
             "widget_opacity",
             "auto_check_updates",
+            "ignored_update_version",
             "hotkeys",
         ):
             if key in new_cfg:
                 self.settings[key] = new_cfg[key]
+
+        if self.settings.get("auto_check_updates", True):
+            if not self.update_timer.Enabled:
+                self.update_timer.Start()
+        else:
+            self.update_timer.Stop()
 
         if self.settings.get("auto_start") != old_auto:
             set_auto_start(bool(self.settings.get("auto_start")))
@@ -689,18 +722,133 @@ class UnifiedAppController:
         self.settings["widget_bounds"] = {"x": x, "y": y, "width": w, "height": h}
         save_settings(self.settings)
 
-    def trigger_update_check(self):
+    def trigger_update_check(self, silent_auto: bool = False):
         def worker():
             res = check_latest_release()
             if self.is_exiting:
                 return
+            self.latest_update_info = res
+
+            def on_ui():
+                self.main_form.emit_to_shell({"type": "update_result", "result": res, "auto": silent_auto})
+                if silent_auto and res.get("ok") and res.get("has_update"):
+                    ver = res.get("latest_version", "")
+                    ignored = self.settings.get("ignored_update_version", "")
+                    if ver and ver != ignored and self._notified_update_ver != ver:
+                        self._notified_update_ver = ver
+                        is_hidden = (not self.main_form.Visible) or (
+                            self.main_form.WindowState == FormWindowState.Minimized
+                        )
+                        if is_hidden and self.tray_icon is not None:
+                            try:
+                                if self.get_language() == "en":
+                                    title = f"AceChess Wiki v{ver} available"
+                                    body = "Click to open Settings -> Updates and download."
+                                else:
+                                    title = f"Đã có AceChess Wiki v{ver}"
+                                    body = "Nhấn vào đây để mở Cài đặt và cập nhật."
+                                self.tray_icon.ShowBalloonTip(5000, title, body, ToolTipIcon.Info)
+                            except Exception:
+                                pass
+
             try:
                 if self.main_form.IsHandleCreated:
-                    self.main_form.BeginInvoke(
-                        Action(lambda: self.main_form.emit_to_shell({"type": "update_result", "result": res}))
-                    )
+                    self.main_form.BeginInvoke(Action(on_ui))
             except Exception:
                 pass
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def ignore_update_version(self, version: str):
+        self.settings["ignored_update_version"] = str(version or "")
+        save_settings(self.settings)
+        self.main_form.emit_to_shell(
+            {
+                "type": "settings_saved",
+                "settings": self.settings,
+                "hotkeyStatus": self.hotkey_status,
+            }
+        )
+
+    def trigger_update_download(self):
+        if self._is_downloading_update:
+            return
+        self._is_downloading_update = True
+
+        def emit_ui(payload: dict):
+            if self.is_exiting:
+                return
+            try:
+                if self.main_form.IsHandleCreated:
+                    self.main_form.BeginInvoke(Action(lambda: self.main_form.emit_to_shell(payload)))
+            except Exception:
+                pass
+
+        def worker():
+            try:
+                info = self.latest_update_info
+                if not info or not info.get("ok") or not info.get("exe_download_url"):
+                    info = check_latest_release()
+                    self.latest_update_info = info
+                url = (info or {}).get("exe_download_url", "")
+                ver = (info or {}).get("latest_version", "latest")
+                if not url:
+                    emit_ui(
+                        {
+                            "type": "update_download_done",
+                            "mode": "error",
+                            "error": "No Windows .exe asset found in the latest GitHub release.",
+                        }
+                    )
+                    return
+
+                res = download_release_exe(
+                    url,
+                    ver,
+                    progress_cb=lambda pct, downloaded, total: emit_ui(
+                        {
+                            "type": "update_download_progress",
+                            "percent": pct,
+                            "downloaded": downloaded,
+                            "total": total,
+                        }
+                    ),
+                )
+                if self.is_exiting:
+                    return
+                if not res.get("ok"):
+                    emit_ui({"type": "update_download_done", "mode": "error", "error": res.get("error", "Download failed")})
+                    return
+
+                if res.get("mode") == "self_replace":
+                    scheduled = schedule_self_replace_and_relaunch(
+                        res["path"], res["target_exe"], os.getpid()
+                    )
+                    if scheduled:
+                        emit_ui({"type": "update_download_done", "mode": "self_replace", "path": res["path"]})
+                        def close_soon():
+                            t = Timer()
+                            t.Interval = 450
+                            def _tick(s, e):
+                                t.Stop()
+                                t.Dispose()
+                                self.exit_app()
+                            t.Tick += _tick
+                            t.Start()
+                        if self.main_form.IsHandleCreated:
+                            self.main_form.BeginInvoke(Action(close_soon))
+                        return
+                    # Fallback if scheduling failed
+                    emit_ui({"type": "update_download_done", "mode": "download_only", "path": res["path"]})
+                    subprocess.Popen(["explorer", "/select,", res["path"]])
+                else:
+                    emit_ui({"type": "update_download_done", "mode": "download_only", "path": res["path"]})
+                    try:
+                        subprocess.Popen(["explorer", "/select,", res["path"]])
+                    except Exception:
+                        pass
+            finally:
+                self._is_downloading_update = False
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -717,6 +865,12 @@ class UnifiedAppController:
         self.is_exiting = True
         save_settings(self.settings)
         self.hotkey_manager.unregister_all()
+
+        try:
+            self.update_timer.Stop()
+            self.update_timer.Dispose()
+        except Exception:
+            pass
 
         try:
             self.tray_icon.Visible = False

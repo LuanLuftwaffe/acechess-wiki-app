@@ -903,6 +903,136 @@
   }
 
   .diag-msg { font-size: 12px; color: var(--success); margin-top: 10px; display: none; }
+
+  .badge-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ef4444;
+    flex-shrink: 0;
+    display: none;
+    margin-left: auto;
+  }
+
+  .badge-dot.show { display: inline-block; }
+
+  .topbar-update {
+    display: none;
+    align-items: center;
+    gap: 2px;
+    height: 27px;
+    padding: 0 3px 0 9px;
+    border-radius: 999px;
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+    margin-right: 4px;
+  }
+
+  .topbar-update.show { display: inline-flex; }
+
+  .topbar-update-go {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    padding: 2px 4px 2px 0;
+  }
+
+  .topbar-update-go:hover { text-decoration: underline; }
+
+  .topbar-update-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ef4444;
+    flex-shrink: 0;
+  }
+
+  .topbar-update-skip {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .topbar-update-skip:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+
+  .update-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  .update-notes {
+    display: none;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-2);
+    white-space: pre-wrap;
+    max-height: 180px;
+    overflow-y: auto;
+    user-select: text;
+  }
+
+  .update-progress-wrap {
+    display: none;
+    margin-top: 12px;
+  }
+
+  .update-progress-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .update-progress-fill {
+    width: 0%;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.12s linear;
+  }
+
+  .update-progress-text {
+    margin-top: 5px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .update-dl-msg {
+    display: none;
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .update-dl-msg.ok { display: block; color: var(--success); }
+  .update-dl-msg.err { display: block; color: var(--danger); }
 </style>
 </head>
 <body>
@@ -912,12 +1042,19 @@
     <div class="topbar-brand" onmousedown="startWindowDrag(event)">
       <img src="favicon.png" alt="Logo" class="brand-logo">
       <span class="brand-name">AceChess Wiki</span>
-      <span class="ver-pill" id="top-version">v2.2.0</span>
+      <span class="ver-pill" id="top-version">v2.3.0</span>
     </div>
     <div class="topbar-drag" onmousedown="startWindowDrag(event)">
       <span class="breadcrumb" id="breadcrumb-text">Trang Chủ</span>
     </div>
     <div class="topbar-actions">
+      <div class="topbar-update" id="topbar-update">
+        <button class="topbar-update-go" id="topbar-update-go" onclick="openSettings('updates')">
+          <span class="topbar-update-dot"></span>
+          <span id="topbar-update-text">Bản mới</span>
+        </button>
+        <button class="topbar-update-skip" id="topbar-update-skip" onclick="ignoreLatestUpdate()" title="Bỏ qua phiên bản này">×</button>
+      </div>
       <button class="tb-btn" id="btn-reload-wiki" onclick="reloadWiki()">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
         <span data-i18n="reload">Tải lại</span>
@@ -953,6 +1090,7 @@
         <button class="nav-item" id="nav-settings" onclick="openSettings()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.44 1H21a2 2 0 1 1 0 4h-.09c-.65 0-1.18.4-1.51 1z"/></svg>
           <span data-i18n="settings_menu">Cài đặt &amp; Cập nhật</span>
+          <span class="badge-dot" id="nav-settings-badge"></span>
         </button>
 
         <button class="bubble-mode-card" id="btn-bubble-toggle" onclick="send('toggle_bubble')">
@@ -1003,7 +1141,7 @@
                 <h1 data-i18n="settings_heading">Cài đặt &amp; Cập nhật</h1>
                 <p data-i18n="settings_subheading">Tùy chỉnh giao diện, phím tắt và hành vi trợ lý theo thói quen của bạn</p>
               </div>
-              <span class="ver-pill" id="settings-version">v2.2.0</span>
+              <span class="ver-pill" id="settings-version">v2.3.0</span>
             </div>
 
             <div class="tabs-bar">
@@ -1018,6 +1156,7 @@
               <button class="tab-btn" data-tab="updates" onclick="switchTab('updates')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                 <span data-i18n="tab_updates">Cập nhật</span>
+                <span class="badge-dot" id="tab-updates-badge" style="margin-left:2px"></span>
               </button>
               <button class="tab-btn" data-tab="about" onclick="switchTab('about')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
@@ -1180,15 +1319,25 @@
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                     </div>
                     <div>
-                      <div class="card-title" id="update-title">Phiên bản hiện tại: v2.2.0</div>
+                      <div class="card-title" id="update-title">Phiên bản hiện tại: v2.3.0</div>
                       <div class="card-sub" id="update-sub">Kiểm tra bản phát hành mới từ GitHub Releases</div>
                     </div>
                   </div>
-                  <div style="display:flex;gap:8px">
-                    <button class="btn-secondary" id="btn-open-release" style="display:none" onclick="openExternal(releaseUrl)" data-i18n="open_release">Tải bản mới</button>
-                    <button class="btn-primary" id="btn-check-update" onclick="checkUpdates()" data-i18n="check_updates">Kiểm tra cập nhật</button>
+                  <div class="update-actions">
+                    <button class="btn-primary" id="btn-download-update" style="display:none" onclick="downloadUpdate()">Cập nhật ngay</button>
+                    <button class="btn-secondary" id="btn-open-release" style="display:none" onclick="openExternal(releaseUrl)" data-i18n="open_release">Mở GitHub</button>
+                    <button class="btn-secondary" id="btn-ignore-update" style="display:none" onclick="ignoreLatestUpdate()" data-i18n="ignore_update">Bỏ qua bản này</button>
+                    <button class="btn-secondary" id="btn-check-update" onclick="checkUpdates()" data-i18n="check_updates">Kiểm tra cập nhật</button>
                   </div>
                 </div>
+                <div class="update-notes" id="update-notes"></div>
+                <div class="update-progress-wrap" id="update-progress-wrap">
+                  <div class="update-progress-track">
+                    <div class="update-progress-fill" id="update-progress-fill"></div>
+                  </div>
+                  <div class="update-progress-text" id="update-progress-text">0%</div>
+                </div>
+                <div class="update-dl-msg" id="update-dl-msg"></div>
               </div>
 
               <div class="card">
@@ -1222,7 +1371,7 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
                   </div>
                   <div>
-                    <div class="card-title">AceChess Wiki Desktop <span class="ver-pill" id="about-ver">v2.2.0</span></div>
+                    <div class="card-title">AceChess Wiki Desktop <span class="ver-pill" id="about-ver">v2.3.0</span></div>
                     <div class="card-sub" data-i18n="about_sub">Cẩm nang tra cứu &amp; Trợ lý bong bóng nổi in-game cho Cờ Vương Giả</div>
                   </div>
                 </div>
@@ -1420,7 +1569,16 @@
       hk_unassigned: "Chưa gán",
       check_updates: "Kiểm tra cập nhật",
       checking_updates: "Đang kiểm tra phiên bản mới...",
-      open_release: "Tải bản mới",
+      download_update_apply: "Cập nhật ngay",
+      download_update_exe: "Tải EXE mới",
+      downloading_update: "Đang tải bản cập nhật...",
+      update_restarting: "Tải xong! Đang khởi động lại để hoàn tất cập nhật...",
+      update_downloaded_to: "Đã tải xong tệp cập nhật tại: ",
+      update_dl_failed: "Không thể tải bản cập nhật: ",
+      open_release: "Mở GitHub",
+      ignore_update: "Bỏ qua bản này",
+      topbar_new_ver: "Có bản v{v}",
+      topbar_skip_title: "Bỏ qua thông báo phiên bản này",
       update_cur: "Phiên bản hiện tại: v",
       update_sub_default: "Kiểm tra bản phát hành mới từ GitHub Releases",
       update_new: "Đã có bản mới: v",
@@ -1428,9 +1586,9 @@
       update_latest_sub: "Không có bản cập nhật nào mới hơn.",
       update_err: "Tạm thời chưa kiểm tra được cập nhật",
       update_pref_title: "Tùy chọn cập nhật",
-      update_pref_sub: "Kiểm tra âm thầm khi mở app, không làm phiền khi đang chơi",
-      autocheck_title: "Tự kiểm tra cập nhật khi khởi động",
-      autocheck_desc: "Hiển thị thông báo nhẹ trong mục Cài đặt khi có phiên bản mới",
+      update_pref_sub: "Tự kiểm tra khi mở app và định kỳ mỗi 6 giờ",
+      autocheck_title: "Tự kiểm tra cập nhật tự động",
+      autocheck_desc: "Hiển thị badge & thông báo trên thanh tiêu đề khi GitHub có phiên bản mới",
       about_sub: "Cẩm nang tra cứu & Trợ lý bong bóng nổi in-game cho Cờ Vương Giả",
       exe_location: "Vị trí tệp chương trình",
       open_folder: "Mở thư mục chứa app",
@@ -1502,7 +1660,16 @@
       hk_unassigned: "Unassigned",
       check_updates: "Check for Updates",
       checking_updates: "Checking latest release...",
-      open_release: "Download Update",
+      download_update_apply: "Update Now",
+      download_update_exe: "Download EXE",
+      downloading_update: "Downloading update...",
+      update_restarting: "Download complete! Restarting to apply update...",
+      update_downloaded_to: "Update downloaded to: ",
+      update_dl_failed: "Failed to download update: ",
+      open_release: "Open GitHub",
+      ignore_update: "Skip This Version",
+      topbar_new_ver: "v{v} Available",
+      topbar_skip_title: "Skip notification for this version",
       update_cur: "Current version: v",
       update_sub_default: "Check latest release from GitHub Releases",
       update_new: "New version available: v",
@@ -1510,9 +1677,9 @@
       update_latest_sub: "No newer release is available.",
       update_err: "Unable to check for updates right now",
       update_pref_title: "Update Preferences",
-      update_pref_sub: "Check quietly on startup without interrupting matches",
-      autocheck_title: "Check updates automatically on startup",
-      autocheck_desc: "Show update status inside Settings when a new release is available",
+      update_pref_sub: "Check automatically on startup and every 6 hours",
+      autocheck_title: "Check for updates automatically",
+      autocheck_desc: "Show badge & topbar alert when a new GitHub release is available",
       about_sub: "Strategy Wiki & In-Game Floating Assistant for Honor of Kings Chess",
       exe_location: "Executable path",
       open_folder: "Open App Folder",
@@ -1545,7 +1712,7 @@
   }
 
   let appState = {
-    version: "2.2.0",
+    version: "2.3.0",
     exePath: "",
     effectiveTheme: "light",
     bubbleVisible: true,
@@ -1557,6 +1724,8 @@
   let draftSettings = null;
   let dirty = false;
   let releaseUrl = "https://github.com/LuanLuftwaffe/acechess-wiki-app/releases";
+  let latestUpdateResult = null;
+  let isDownloadingUpdate = false;
 
   function curLang() {
     return (appState.settings && appState.settings.language === "en") ? "en" : "vi";
@@ -1722,8 +1891,7 @@
 
     document.getElementById("stage-title").textContent = t("loading_title");
     document.getElementById("stage-desc").textContent = t("loading_desc");
-    document.getElementById("update-title").textContent = t("update_cur") + appState.version;
-    document.getElementById("update-sub").textContent = t("update_sub_default");
+    renderUpdateUI(latestUpdateResult);
     document.getElementById("sync-text").textContent = dirty ? t("dirty") : t("synced");
 
     document.getElementById("breadcrumb-text").textContent = appState.inSettings
@@ -1884,6 +2052,113 @@
     send("check_updates");
   }
 
+  function downloadUpdate() {
+    if (isDownloadingUpdate) return;
+    isDownloadingUpdate = true;
+    document.getElementById("btn-download-update").disabled = true;
+    document.getElementById("update-progress-wrap").style.display = "block";
+    document.getElementById("update-progress-fill").style.width = "0%";
+    document.getElementById("update-progress-text").textContent = t("downloading_update") + " 0%";
+    const dlMsg = document.getElementById("update-dl-msg");
+    dlMsg.className = "update-dl-msg";
+    dlMsg.textContent = "";
+    send("download_update");
+  }
+
+  function ignoreLatestUpdate() {
+    const ver = (latestUpdateResult && latestUpdateResult.latest_version) || "";
+    if (!ver) return;
+    appState.settings = appState.settings || {};
+    appState.settings.ignored_update_version = ver;
+    if (draftSettings) draftSettings.ignored_update_version = ver;
+    send("ignore_update_version", { version: ver });
+    renderUpdateUI(latestUpdateResult);
+  }
+
+  function renderUpdateUI(r) {
+    const topPill = document.getElementById("topbar-update");
+    const topText = document.getElementById("topbar-update-text");
+    const topSkip = document.getElementById("topbar-update-skip");
+    const navBadge = document.getElementById("nav-settings-badge");
+    const tabBadge = document.getElementById("tab-updates-badge");
+    const btnDl = document.getElementById("btn-download-update");
+    const btnOpen = document.getElementById("btn-open-release");
+    const btnIgnore = document.getElementById("btn-ignore-update");
+    const notesEl = document.getElementById("update-notes");
+
+    topSkip.title = t("topbar_skip_title");
+
+    if (!r) {
+      document.getElementById("update-title").textContent = t("update_cur") + appState.version;
+      document.getElementById("update-sub").textContent = t("update_sub_default");
+      topPill.classList.remove("show");
+      navBadge.classList.remove("show");
+      tabBadge.classList.remove("show");
+      btnDl.style.display = "none";
+      btnOpen.style.display = "none";
+      btnIgnore.style.display = "none";
+      notesEl.style.display = "none";
+      return;
+    }
+
+    const ignoredVer = (appState.settings && appState.settings.ignored_update_version) || "";
+    if (r.ok && r.has_update) {
+      const ver = r.latest_version || "";
+      const sizeMb = r.exe_size ? ` (${(r.exe_size / (1024 * 1024)).toFixed(1)} MB)` : "";
+      document.getElementById("update-title").textContent = t("update_new") + ver;
+      document.getElementById("update-sub").textContent = `v${r.current_version} → v${ver} • ${r.published_at || ""}${sizeMb}`;
+      releaseUrl = r.html_url || releaseUrl;
+
+      navBadge.classList.add("show");
+      tabBadge.classList.add("show");
+
+      if (ver && ver !== ignoredVer) {
+        topText.textContent = t("topbar_new_ver").replace("{v}", ver);
+        topPill.classList.add("show");
+        btnIgnore.style.display = "inline-flex";
+      } else {
+        topPill.classList.remove("show");
+        btnIgnore.style.display = "none";
+      }
+
+      if (r.exe_download_url) {
+        btnDl.textContent = r.can_self_update ? t("download_update_apply") : t("download_update_exe");
+        btnDl.style.display = "inline-flex";
+      } else {
+        btnDl.style.display = "none";
+      }
+      btnOpen.style.display = "inline-flex";
+
+      if (r.release_notes) {
+        notesEl.textContent = r.release_notes;
+        notesEl.style.display = "block";
+      } else {
+        notesEl.style.display = "none";
+      }
+    } else if (r.ok) {
+      document.getElementById("update-title").textContent = t("update_latest").replace("{v}", r.current_version);
+      document.getElementById("update-sub").textContent = t("update_latest_sub");
+      topPill.classList.remove("show");
+      navBadge.classList.remove("show");
+      tabBadge.classList.remove("show");
+      btnDl.style.display = "none";
+      btnOpen.style.display = "none";
+      btnIgnore.style.display = "none";
+      notesEl.style.display = "none";
+    } else {
+      document.getElementById("update-title").textContent = t("update_err");
+      document.getElementById("update-sub").textContent = r.error || t("offline_desc");
+      releaseUrl = r.html_url || releaseUrl;
+      topPill.classList.remove("show");
+      navBadge.classList.remove("show");
+      tabBadge.classList.remove("show");
+      btnDl.style.display = "none";
+      btnOpen.style.display = "inline-flex";
+      btnIgnore.style.display = "none";
+      notesEl.style.display = "none";
+    }
+  }
+
   window.receiveHostEvent = function(evt) {
     if (!evt || !evt.type) return;
     if (evt.type === "init_state") {
@@ -1921,22 +2196,30 @@
       document.getElementById("stage-retry").style.display = "inline-flex";
     } else if (evt.type === "update_result") {
       document.getElementById("btn-check-update").disabled = false;
-      const r = evt.result || {};
-      const btnOpen = document.getElementById("btn-open-release");
-      if (r.ok && r.has_update) {
-        document.getElementById("update-title").textContent = t("update_new") + r.latest_version;
-        document.getElementById("update-sub").textContent = `v${r.current_version} • ${r.published_at || ""}`;
-        releaseUrl = r.html_url || releaseUrl;
-        btnOpen.style.display = "inline-flex";
-      } else if (r.ok) {
-        document.getElementById("update-title").textContent = t("update_latest").replace("{v}", r.current_version);
-        document.getElementById("update-sub").textContent = t("update_latest_sub");
-        btnOpen.style.display = "none";
+      latestUpdateResult = evt.result || {};
+      renderUpdateUI(latestUpdateResult);
+    } else if (evt.type === "update_download_progress") {
+      const pct = Math.max(0, Math.min(100, Number(evt.percent || 0)));
+      const mbDone = ((evt.downloaded || 0) / (1024 * 1024)).toFixed(1);
+      const mbTot = evt.total ? ` / ${(evt.total / (1024 * 1024)).toFixed(1)} MB` : "";
+      document.getElementById("update-progress-wrap").style.display = "block";
+      document.getElementById("update-progress-fill").style.width = pct + "%";
+      document.getElementById("update-progress-text").textContent = `${t("downloading_update")} ${pct}% (${mbDone}${mbTot})`;
+    } else if (evt.type === "update_download_done") {
+      isDownloadingUpdate = false;
+      document.getElementById("btn-download-update").disabled = false;
+      const dlMsg = document.getElementById("update-dl-msg");
+      if (evt.mode === "self_replace") {
+        document.getElementById("update-progress-fill").style.width = "100%";
+        dlMsg.className = "update-dl-msg ok";
+        dlMsg.textContent = t("update_restarting");
+      } else if (evt.mode === "download_only") {
+        document.getElementById("update-progress-fill").style.width = "100%";
+        dlMsg.className = "update-dl-msg ok";
+        dlMsg.textContent = t("update_downloaded_to") + (evt.path || "");
       } else {
-        document.getElementById("update-title").textContent = t("update_err");
-        document.getElementById("update-sub").textContent = r.error || t("offline_desc");
-        releaseUrl = r.html_url || releaseUrl;
-        btnOpen.style.display = "inline-flex";
+        dlMsg.className = "update-dl-msg err";
+        dlMsg.textContent = t("update_dl_failed") + (evt.error || "");
       }
     } else if (evt.type === "diag_exported") {
       const el = document.getElementById("diag-msg");

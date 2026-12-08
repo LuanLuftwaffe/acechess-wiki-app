@@ -12,20 +12,26 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.text.TextUtils
 import android.util.DisplayMetrics
 import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.webkit.RenderProcessGoneDetail
@@ -34,18 +40,24 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.acechess.viethoa.MainActivity
 import com.acechess.viethoa.R
+import com.acechess.viethoa.core.preferences.AppPreferences
 import com.acechess.viethoa.core.web.WebConstants
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 
 class FloatingBubbleService : Service() {
 
@@ -53,12 +65,21 @@ class FloatingBubbleService : Service() {
         private const val TAG = "FloatingBubbleService"
         private const val CHANNEL_ID = "acechess_bubble_channel"
         private const val NOTIF_ID = 2026
+        private const val DOUBLE_TAP_TIMEOUT_MS = 260L
+
+        const val ACTION_SYNC_LANGUAGE = "com.acechess.viethoa.ACTION_SYNC_LANGUAGE"
+        const val EXTRA_LANGUAGE = "extra_language"
 
         @Volatile
         private var sIsRunning = false
 
         fun isServiceRunning(): Boolean = sIsRunning
     }
+
+    private var currentLang: String = AppPreferences.LANG_VI
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingSingleTap: Runnable? = null
+    private var lastTapUpTime: Long = 0L
 
     private var windowManager: WindowManager? = null
 
@@ -78,6 +99,16 @@ class FloatingBubbleService : Service() {
     private var windowParams: WindowManager.LayoutParams? = null
     private var isWindowVisible = false
 
+    // Menu Dropdown nhấn đúp (Quick Navigation Menu)
+    private var quickMenuBackdrop: View? = null
+    private var quickMenuCard: View? = null
+    private var quickMenuScroll: ScrollView? = null
+    private var quickMenuHeader: TextView? = null
+    private var quickMenuItemsContainer: LinearLayout? = null
+    private var quickMenuParams: WindowManager.LayoutParams? = null
+    private var isQuickMenuVisible = false
+    private var expandedGroupId: String? = null
+
     private var touchSlop: Int = 0
     private var isDragging = false
 
@@ -86,6 +117,7 @@ class FloatingBubbleService : Service() {
     override fun onCreate() {
         super.onCreate()
         sIsRunning = true
+        currentLang = AppPreferences.getLanguage(this)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         touchSlop = ViewConfiguration.get(this).scaledTouchSlop
 
@@ -95,14 +127,43 @@ class FloatingBubbleService : Service() {
         initBubbleView()
         initRemoveTargetView()
         initOverlayWindow()
+        initQuickMenu()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SYNC_LANGUAGE) {
+            val newLang = AppPreferences.normalizeLanguage(
+                intent.getStringExtra(EXTRA_LANGUAGE) ?: AppPreferences.getLanguage(this)
+            )
+            if (newLang != currentLang) {
+                syncLanguage(newLang)
+            }
+        }
         return START_STICKY
+    }
+
+    private fun syncLanguage(newLang: String) {
+        currentLang = newLang
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.notify(NOTIF_ID, buildForegroundNotification())
+
+        overlayWindow?.findViewById<TextView>(R.id.tv_window_title)?.text =
+            if (currentLang == AppPreferences.LANG_EN) "AceChess Wiki" else "Cẩm Nang AceChess"
+
+        overlayWindow?.findViewById<WebView>(R.id.mini_webview)?.let { wv ->
+            wv.evaluateJavascript("try{localStorage.setItem('acechess-lang','$currentLang')}catch(e){}", null)
+            wv.loadUrl(WebConstants.applyLanguageToUrl(wv.url, currentLang))
+        }
+
+        if (isQuickMenuVisible) {
+            renderQuickMenuItems()
+        }
     }
 
     override fun onDestroy() {
         sIsRunning = false
+        mainHandler.removeCallbacksAndMessages(null)
+        pendingSingleTap = null
         try {
             bubbleView?.let {
                 if (it.isAttachedToWindow) windowManager?.removeView(it)
@@ -117,6 +178,14 @@ class FloatingBubbleService : Service() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error removing removeTargetView on destroy", e)
+        }
+
+        try {
+            quickMenuBackdrop?.let {
+                if (it.isAttachedToWindow) windowManager?.removeView(it)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error removing quickMenuBackdrop on destroy", e)
         }
 
         try {
@@ -175,9 +244,18 @@ class FloatingBubbleService : Service() {
             null
         }
 
+        val isEn = currentLang == AppPreferences.LANG_EN
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Bong bóng trợ lý Ace Chess đang chạy")
-            .setContentText("Chạm vào bong bóng trên màn hình để mở nhanh cẩm nang tra cứu")
+            .setContentTitle(
+                if (isEn) "AceChess Assistant Bubble Running" else "Bong bóng trợ lý Ace Chess đang chạy"
+            )
+            .setContentText(
+                if (isEn) {
+                    "Tap once for Wiki, double-tap for Quick Menu"
+                } else {
+                    "Chạm 1 lần mở cẩm nang • Nhấn đúp mở Menu nhanh"
+                }
+            )
             .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
@@ -244,6 +322,9 @@ class FloatingBubbleService : Service() {
 
                         if (!isDragging && (abs(diffX) > touchSlop || abs(diffY) > touchSlop)) {
                             isDragging = true
+                            hideQuickMenu()
+                            pendingSingleTap?.let { mainHandler.removeCallbacks(it) }
+                            pendingSingleTap = null
                             showRemoveTarget()
                         }
 
@@ -266,14 +347,43 @@ class FloatingBubbleService : Service() {
                         hideRemoveTarget()
 
                         if (droppedInTrash) {
+                            pendingSingleTap?.let { mainHandler.removeCallbacks(it) }
+                            pendingSingleTap = null
+                            hideQuickMenu()
                             performHaptic()
-                            Toast.makeText(this@FloatingBubbleService, "Đã tắt bong bóng trợ lý", Toast.LENGTH_SHORT).show()
+                            val msg = if (currentLang == AppPreferences.LANG_EN) {
+                                "Floating bubble turned off"
+                            } else {
+                                "Đã tắt bong bóng trợ lý"
+                            }
+                            Toast.makeText(this@FloatingBubbleService, msg, Toast.LENGTH_SHORT).show()
                             stopSelf()
                             return true
                         }
 
                         if (!isDragging || (duration < 250 && totalDiff < touchSlop)) {
-                            toggleOverlayWindow()
+                            val now = System.currentTimeMillis()
+                            pendingSingleTap?.let { mainHandler.removeCallbacks(it) }
+                            pendingSingleTap = null
+
+                            if (isQuickMenuVisible) {
+                                lastTapUpTime = 0L
+                                hideQuickMenu()
+                            } else if (now - lastTapUpTime <= DOUBLE_TAP_TIMEOUT_MS) {
+                                lastTapUpTime = 0L
+                                performHaptic()
+                                showQuickMenu()
+                            } else {
+                                lastTapUpTime = now
+                                val runnable = Runnable {
+                                    pendingSingleTap = null
+                                    if (!isQuickMenuVisible) {
+                                        toggleOverlayWindow()
+                                    }
+                                }
+                                pendingSingleTap = runnable
+                                mainHandler.postDelayed(runnable, DOUBLE_TAP_TIMEOUT_MS)
+                            }
                         } else {
                             animateBubbleToEdge()
                         }
@@ -403,6 +513,9 @@ class FloatingBubbleService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         updateLayoutForOrientation()
+        if (isQuickMenuVisible) {
+            hideQuickMenu()
+        }
         if (!isWindowVisible) {
             animateBubbleToEdge()
         }
@@ -578,7 +691,259 @@ class FloatingBubbleService : Service() {
                 }
             }
 
-            loadUrl(WebConstants.DEFAULT_WEB_URL)
+            loadUrl(WebConstants.buildWikiUrl("/", currentLang))
+        }
+    }
+
+    @SuppressLint("InflateParams")
+    private fun initQuickMenu() {
+        val backdrop = LayoutInflater.from(this).inflate(R.layout.floating_bubble_menu, null)
+        quickMenuBackdrop = backdrop
+        quickMenuCard = backdrop.findViewById(R.id.quick_menu_card)
+        quickMenuScroll = backdrop.findViewById(R.id.quick_menu_scroll)
+        quickMenuHeader = backdrop.findViewById(R.id.tv_quick_menu_header)
+        quickMenuItemsContainer = backdrop.findViewById(R.id.quick_menu_items_container)
+
+        backdrop.setOnClickListener {
+            hideQuickMenu()
+        }
+        quickMenuCard?.setOnClickListener {
+            // Consume clicks inside menu card so backdrop does not dismiss unintentionally
+        }
+
+        val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+        quickMenuParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            layoutType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }
+    }
+
+    private fun showQuickMenu() {
+        val backdrop = quickMenuBackdrop ?: return
+        val params = quickMenuParams ?: return
+        currentLang = AppPreferences.getLanguage(this)
+        renderQuickMenuItems()
+        positionQuickMenuCard()
+
+        if (!isQuickMenuVisible) {
+            try {
+                windowManager?.addView(backdrop, params)
+                isQuickMenuVisible = true
+                bringBubbleToFront()
+            } catch (e: Exception) {
+                Log.e(TAG, "Cannot show quick dropdown menu", e)
+            }
+        }
+    }
+
+    private fun hideQuickMenu() {
+        val backdrop = quickMenuBackdrop ?: return
+        if (isQuickMenuVisible) {
+            try {
+                if (backdrop.isAttachedToWindow) {
+                    windowManager?.removeView(backdrop)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Cannot hide quick dropdown menu", e)
+            } finally {
+                isQuickMenuVisible = false
+            }
+        }
+    }
+
+    private fun positionQuickMenuCard() {
+        val card = quickMenuCard ?: return
+        val scroll = quickMenuScroll ?: return
+        val bParams = bubbleParams ?: return
+        val dm = DisplayMetrics()
+        windowManager?.defaultDisplay?.getRealMetrics(dm)
+
+        val d = dm.density
+        val screenW = dm.widthPixels
+        val screenH = dm.heightPixels
+        val bubbleW = if ((bubbleView?.width ?: 0) > 0) bubbleView!!.width else (54 * d).toInt()
+        val margin = (10 * d).toInt()
+        val menuW = min((252 * d).toInt(), max((180 * d).toInt(), screenW - bubbleW - margin * 3))
+        val maxListH = (screenH * 0.62f).toInt()
+
+        val cardLp = (card.layoutParams as? FrameLayout.LayoutParams)
+            ?: FrameLayout.LayoutParams(menuW, FrameLayout.LayoutParams.WRAP_CONTENT)
+        cardLp.width = menuW
+        cardLp.gravity = Gravity.TOP or Gravity.START
+
+        val onRightHalf = (bParams.x + bubbleW / 2) > (screenW / 2)
+        val rawLeft = if (onRightHalf) bParams.x - menuW - margin else bParams.x + bubbleW + margin
+        cardLp.leftMargin = rawLeft.coerceIn(margin, max(margin, screenW - menuW - margin))
+
+        card.measure(
+            View.MeasureSpec.makeMeasureSpec(menuW, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(screenH, View.MeasureSpec.AT_MOST)
+        )
+        val estH = min(card.measuredHeight, (screenH * 0.78f).toInt())
+        val topSafe = (28 * d).toInt()
+        val maxTop = max(topSafe, screenH - estH - margin)
+        cardLp.topMargin = bParams.y.coerceIn(topSafe, maxTop)
+        card.layoutParams = cardLp
+
+        val scrollLp = scroll.layoutParams
+        scrollLp.height = FrameLayout.LayoutParams.WRAP_CONTENT
+        scroll.layoutParams = scrollLp
+        card.post {
+            if (scroll.height > maxListH) {
+                scroll.layoutParams = scroll.layoutParams.apply { height = maxListH }
+            }
+        }
+    }
+
+    private fun renderQuickMenuItems() {
+        val container = quickMenuItemsContainer ?: return
+        val d = resources.displayMetrics.density
+        val isEn = currentLang == AppPreferences.LANG_EN
+
+        quickMenuHeader?.text = if (isEn) "Quick Navigation" else "Điều hướng nhanh"
+        container.removeAllViews()
+
+        val goldColor = ContextCompat.getColor(this, R.color.gold_primary)
+        val textPrimary = ContextCompat.getColor(this, R.color.text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.text_secondary)
+        val accentBg = Color.argb(38, 230, 184, 0)
+
+        // Home item
+        container.addView(buildQuickMenuRow(
+            label = WebConstants.HOME_ITEM.title(currentLang),
+            trailing = null,
+            textColor = goldColor,
+            bgColor = accentBg,
+            bold = true,
+            indentDp = 8,
+            d = d
+        ) {
+            navigateOverlayToRoute(WebConstants.HOME_ITEM.path)
+        })
+
+        // 5 Dropdown groups matching Desktop & Web
+        for (group in WebConstants.NAV_GROUPS) {
+            val isOpen = expandedGroupId == group.id
+            container.addView(buildQuickMenuRow(
+                label = group.title(currentLang),
+                trailing = if (isOpen) "▾" else "▸",
+                textColor = if (isOpen) goldColor else textPrimary,
+                bgColor = if (isOpen) Color.argb(24, 255, 255, 255) else Color.TRANSPARENT,
+                bold = true,
+                indentDp = 8,
+                d = d
+            ) {
+                expandedGroupId = if (isOpen) null else group.id
+                renderQuickMenuItems()
+                positionQuickMenuCard()
+            })
+
+            if (isOpen) {
+                for (item in group.items) {
+                    container.addView(buildQuickMenuRow(
+                        label = "• ${item.title(currentLang)}",
+                        trailing = null,
+                        textColor = textSecondary,
+                        bgColor = Color.TRANSPARENT,
+                        bold = false,
+                        indentDp = 20,
+                        d = d
+                    ) {
+                        navigateOverlayToRoute(item.path)
+                    })
+                }
+            }
+        }
+    }
+
+    private fun buildQuickMenuRow(
+        label: String,
+        trailing: String?,
+        textColor: Int,
+        bgColor: Int,
+        bold: Boolean,
+        indentDp: Int,
+        d: Float,
+        onClick: () -> Unit
+    ): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (2 * d).toInt()
+            }
+            setPadding((indentDp * d).toInt(), (8 * d).toInt(), (10 * d).toInt(), (8 * d).toInt())
+            background = GradientDrawable().apply {
+                cornerRadius = 8 * d
+                setColor(bgColor)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+
+        val tvLabel = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            text = label
+            setTextColor(textColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (bold) 13f else 12.5f)
+            setTypeface(typeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        row.addView(tvLabel)
+
+        if (!trailing.isNullOrEmpty()) {
+            val tvArrow = TextView(this).apply {
+                text = trailing
+                setTextColor(textColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding((6 * d).toInt(), 0, 0, 0)
+            }
+            row.addView(tvArrow)
+        }
+        return row
+    }
+
+    private fun navigateOverlayToRoute(route: String) {
+        hideQuickMenu()
+        currentLang = AppPreferences.getLanguage(this)
+        val url = WebConstants.buildWikiUrl(route, currentLang)
+        overlayWindow?.findViewById<TextView>(R.id.tv_window_title)?.text =
+            if (currentLang == AppPreferences.LANG_EN) "AceChess Wiki" else "Cẩm Nang AceChess"
+        overlayWindow?.findViewById<WebView>(R.id.mini_webview)?.let { wv ->
+            wv.evaluateJavascript("try{localStorage.setItem('acechess-lang','$currentLang')}catch(e){}", null)
+            wv.loadUrl(url)
+        }
+        if (!isWindowVisible) {
+            showOverlayWindow()
+        }
+    }
+
+    private fun bringBubbleToFront() {
+        bubbleView?.let { bv ->
+            if (bv.isAttachedToWindow) {
+                try {
+                    windowManager?.removeView(bv)
+                    windowManager?.addView(bv, bubbleParams)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error bringing bubble to front", e)
+                }
+            }
         }
     }
 
@@ -593,22 +958,15 @@ class FloatingBubbleService : Service() {
     private fun showOverlayWindow() {
         if (!isWindowVisible && overlayWindow != null) {
             try {
+                overlayWindow?.findViewById<TextView>(R.id.tv_window_title)?.text =
+                    if (currentLang == AppPreferences.LANG_EN) "AceChess Wiki" else "Cẩm Nang AceChess"
                 updateLayoutForOrientation()
                 windowManager?.addView(overlayWindow, windowParams)
                 overlayWindow?.requestApplyInsets()
                 isWindowVisible = true
                 // Đảm bảo bong bóng luôn hiển thị trên cùng (Z-order topmost)
                 // để người dùng bấm lại vào bong bóng là thu nhỏ/đóng cẩm nang
-                bubbleView?.let { bv ->
-                    if (bv.isAttachedToWindow) {
-                        try {
-                            windowManager?.removeView(bv)
-                            windowManager?.addView(bv, bubbleParams)
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Error bringing bubble to front", e)
-                        }
-                    }
-                }
+                bringBubbleToFront()
             } catch (e: Exception) {
                 Log.e(TAG, "Cannot show overlay window", e)
             }

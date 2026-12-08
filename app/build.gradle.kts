@@ -15,8 +15,8 @@ android {
         applicationId = providers.gradleProperty("app.applicationId").getOrElse("com.acechess.viethoa")
         minSdk = 26
         targetSdk = 34
-        versionCode = 210
-        versionName = "2.1.0"
+        versionCode = 230
+        versionName = "2.3.0"
 
         buildConfigField("String", "APP_UPDATE_URL", "\"\"")
 

@@ -42,4 +42,26 @@ object OverlayPermissionHelper {
             }
         }
     }
+
+    fun openAppInfoSettings(context: Context) {
+        try {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}")
+            ).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Cannot open application details settings", e)
+            try {
+                val fallback = Intent(Settings.ACTION_APPLICATION_SETTINGS).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                context.startActivity(fallback)
+            } catch (e2: Exception) {
+                Log.e(TAG, "Cannot open generic application settings", e2)
+            }
+        }
+    }
 }

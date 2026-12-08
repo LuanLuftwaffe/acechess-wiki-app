@@ -26,8 +26,8 @@ Tải trực tiếp bản phát hành mới nhất tại mục [Releases](https:
 
 | Nền tảng | Tên file | Mô tả | Dung lượng |
 |---|---|---|---|
-| **Android** | [`AceChess_Wiki.apk`](https://github.com/LuanLuftwaffe/acechess-wiki-app/releases/download/v2.2.0/AceChess_Wiki.apk) | Cài đặt cho điện thoại / máy tính bảng Android (Android 8.0+, bản v2.1.0) | ~13.8 MB |
-| **Windows** | [`AceChess_Wiki.exe`](https://github.com/LuanLuftwaffe/acechess-wiki-app/releases/download/v2.2.0/AceChess_Wiki.exe) | Chạy trực tiếp trên Windows 10 / 11 (64-bit, bản hợp nhất v2.2.0) | ~37.6 MB |
+| **Android** | [`AceChess_Wiki.apk`](https://github.com/LuanLuftwaffe/acechess-wiki-app/releases/download/v2.3.0/AceChess_Wiki.apk) | Cài đặt cho điện thoại / máy tính bảng Android (Android 8.0+, bản v2.3.0) | ~13.0 MB |
+| **Windows** | [`AceChess_Wiki.exe`](https://github.com/LuanLuftwaffe/acechess-wiki-app/releases/download/v2.3.0/AceChess_Wiki.exe) | Chạy trực tiếp trên Windows 10 / 11 (64-bit, bản hợp nhất v2.3.0) | ~38.4 MB |
 
 ---
 

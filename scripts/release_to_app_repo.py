@@ -32,6 +32,15 @@ def get_release_by_tag(repo, tag, token):
         raise
 
 
+def list_releases(repo, token):
+    url = f"https://api.github.com/repos/{repo}/releases"
+    req = urllib.request.Request(url)
+    req.add_header("Authorization", f"Bearer {token}")
+    req.add_header("User-Agent", "AceChess-Deployer")
+    with urllib.request.urlopen(req) as resp:
+        return json.loads(resp.read().decode())
+
+
 def create_release(repo, tag, name, body, token):
     url = f"https://api.github.com/repos/{repo}/releases"
     payload = {
@@ -60,6 +69,28 @@ def delete_asset(repo, asset_id, token):
     req.add_header("User-Agent", "AceChess-Deployer")
     with urllib.request.urlopen(req) as resp:
         print(f"Deleted asset {asset_id}, status: {resp.status}")
+
+
+def delete_release(repo, release_id, token):
+    url = f"https://api.github.com/repos/{repo}/releases/{release_id}"
+    req = urllib.request.Request(url, method="DELETE")
+    req.add_header("Authorization", f"Bearer {token}")
+    req.add_header("User-Agent", "AceChess-Deployer")
+    with urllib.request.urlopen(req) as resp:
+        print(f"Deleted old release {release_id}, status: {resp.status}")
+
+
+def delete_git_tag(repo, tag, token):
+    url = f"https://api.github.com/repos/{repo}/git/refs/tags/{tag}"
+    req = urllib.request.Request(url, method="DELETE")
+    req.add_header("Authorization", f"Bearer {token}")
+    req.add_header("User-Agent", "AceChess-Deployer")
+    try:
+        with urllib.request.urlopen(req) as resp:
+            print(f"Deleted remote tag {tag}, status: {resp.status}")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            print(f"Warning deleting tag {tag}: HTTP {e.code}")
 
 
 def upload_asset(repo, release_id, file_path: Path, token):
@@ -97,29 +128,30 @@ def update_release(repo, release_id, name, body, token):
 
 def main():
     repo = "LuanLuftwaffe/acechess-wiki-app"
-    tag = "v2.2.0"
+    tag = "v2.3.0"
     token = get_token()
     if not token:
         print("ERROR: Could not retrieve GitHub token!")
         return 1
 
-    release_name = "AceChess Wiki v2.2.0 (Unified Windows Desktop & Android APK)"
-    body_md = """# AceChess Wiki v2.2.0 — Bản Phát Hành Chính Thức
+    release_name = "AceChess Wiki v2.3.0 (Windows Desktop & Android APK)"
+    body_md = """# AceChess Wiki v2.3.0 — Bản Phát Hành Chính Thức
 
-Hệ sinh thái chính thức của **AceChess Wiki (Cẩm Nang Cờ Vương Giả / Vương Giả Vạn Tượng Kỳ)**:
-
----
-
-### 1. 💻 Bản Desktop Windows v2.2.0: `AceChess_Wiki.exe`
-- **Ứng Dụng Hợp Nhất Cửa Sổ Chính & Bong Bóng Nổi**: Tích hợp Sidebar 6 chuyên mục (Trang Chủ + 5 dropdown Nhập Môn, Đội Hình & Meta, Bách Khoa Toàn Thư, Công Cụ, Chế Độ), chuyển đổi ngôn ngữ **VI | EN** đồng bộ với trang web, và 4 tab Cài đặt & Cập nhật.
-- **Menu Bong Bóng Nâng Cấp**: Vẽ GDI+ sắc nét theo giao diện Sáng / Tối với 5 dropdown tra cứu nhanh, chọn độ mờ (`30%–100%`), chuyển ngôn ngữ VI | EN, ghim trên cùng và thoát sạch tiến trình.
-- **Phím Tắt Toàn Cục & Lưu Trạng Thái**: Mặc định `Alt+Q` bật/tắt cửa sổ nổi in-game, tùy biến phím tắt, tự lưu vị trí & kích thước cửa sổ, kiểm tra cập nhật GitHub và xuất nhật ký chẩn đoán.
+Hệ sinh thái chính thức của **AceChess Wiki (Cờ Vương Giả / Vương Giả Vạn Tượng Kỳ)**:
 
 ---
 
-### 2. 📱 Bản Android: `AceChess_Wiki.apk` (v2.1.0)
-- **Cẩm Nang Trực Tuyến & Trợ Lý Bong Bóng Nổi**: Tra cứu nhanh trên màn hình game, hỗ trợ kéo thả, thả vào vùng hủy và xoay màn hình 360° (`fullSensor`).
-- **Sạch 100%**: Thuần tra cứu và trợ lý nổi, không can thiệp hệ thống."""
+### 1. 💻 Bản Desktop Windows v2.3.0: `AceChess_Wiki.exe`
+- **Tự Kiểm Tra & Cập Nhật Từ GitHub**: Tự kiểm tra khi khởi động và định kỳ mỗi 6 giờ; hiển thị pill thông báo nổi trên thanh tiêu đề, chấm badge đỏ ở Cài đặt & tab Cập nhật, xem release notes, nút **Bỏ qua bản này** và hỗ trợ **Cập nhật ngay / Tải EXE mới** kèm thanh tiến trình.
+- **Ứng Dụng Hợp Nhất Cửa Sổ Chính & Bong Bóng Nổi**: Sidebar 6 chuyên mục (Trang Chủ + 5 dropdown), chuyển đổi ngôn ngữ **VI | EN** đồng bộ với trang web, 4 tab Cài đặt và phím tắt toàn cục (`Alt+Q`).
+- **Menu Bong Bóng GDI+**: Vẽ sắc nét theo giao diện Sáng / Tối với 5 dropdown tra cứu nhanh, chọn độ mờ (`30%–100%`), chuyển ngôn ngữ VI | EN, ghim trên cùng và thoát sạch tiến trình.
+
+---
+
+### 2. 📱 Bản Android v2.3.0: `AceChess_Wiki.apk`
+- **Chuyển Ngôn Ngữ `VI | EN` Trên Đầu App**: Đồng bộ trực tiếp giao diện app, dialog hướng dẫn, bong bóng nổi và trang web (`?lang=vi|en` + `localStorage`).
+- **Hướng Dẫn Cấp Quyền & Thao Tác Bong Bóng**: Dialog 2 bước hướng dẫn mở **Thông tin ứng dụng → bấm 3 chấm (⋮) → Cho phép cài đặt bị hạn chế** trước khi cấp quyền **Hiển thị trên ứng dụng khác** (tự nhận quyền khi quay lại app), kèm hướng dẫn nhấn đúp sau khi bật bong bóng.
+- **Nhấn Đúp Bong Bóng Mở Menu Dropdown**: Chạm 1 lần mở/ẩn cẩm nang; nhấn đúp bong bóng mở Menu Dropdown nổi (**Trang chủ + 5 nhóm danh mục**) chọn trang cực nhanh; sửa lỗi hở khung trên ở chế độ ngang toàn màn hình."""
 
     release = get_release_by_tag(repo, tag, token)
     if not release:
@@ -146,7 +178,15 @@ Hệ sinh thái chính thức của **AceChess Wiki (Cẩm Nang Cờ Vương Gi�
         else:
             print(f"ERROR: {fpath} not found!")
 
-    print("\n--- HOÀN TẤT DEPLOY RELEASE v2.2.0 THÀNH CÔNG ---")
+    print("\n--- 3. Xóa các bản release & tag cũ trên GitHub ---")
+    for rel in list_releases(repo, token):
+        old_tag = rel.get("tag_name")
+        old_id = rel.get("id")
+        if old_tag and old_tag != tag and old_id:
+            delete_release(repo, old_id, token)
+            delete_git_tag(repo, old_tag, token)
+
+    print(f"\n--- HOÀN TẤT DEPLOY RELEASE {tag} THÀNH CÔNG ---")
     return 0
 
 

@@ -17,10 +17,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,14 +37,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -55,14 +61,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.acechess.viethoa.R
 import com.acechess.viethoa.core.bridge.WebAppInterface
 import com.acechess.viethoa.core.bubble.OverlayPermissionHelper
+import com.acechess.viethoa.core.preferences.AppPreferences
 import com.acechess.viethoa.core.web.WebConstants
 import com.acechess.viethoa.service.bubble.FloatingBubbleService
 import com.acechess.viethoa.ui.theme.DarkBackground
@@ -77,10 +89,14 @@ private const val TAG = "HandbookScreen"
 
 @Composable
 fun HandbookScreen(
-    initialUrl: String = WebConstants.DEFAULT_WEB_URL,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var currentLang by remember { mutableStateOf(AppPreferences.getLanguage(context)) }
+    val initialUrl = remember { WebConstants.buildWikiUrl("/", currentLang) }
+    val isEn = currentLang == AppPreferences.LANG_EN
+
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
@@ -88,8 +104,66 @@ fun HandbookScreen(
     var currentUrl by remember { mutableStateOf(initialUrl) }
     var isBubbleRunning by remember { mutableStateOf(FloatingBubbleService.isServiceRunning()) }
 
+    var showPermissionDialog by remember { mutableStateOf(false) }
+    var pendingBubbleAfterPermission by remember { mutableStateOf(false) }
+    var showBubbleGuideDialog by remember { mutableStateOf(false) }
+    var dontShowGuideAgain by remember { mutableStateOf(false) }
+
+    fun startFloatingBubble() {
+        val serviceIntent = Intent(context, FloatingBubbleService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.startForegroundService(serviceIntent)
+        } else {
+            context.startService(serviceIntent)
+        }
+        isBubbleRunning = true
+        if (AppPreferences.shouldShowBubbleGuide(context)) {
+            dontShowGuideAgain = false
+            showBubbleGuideDialog = true
+        }
+    }
+
+    fun switchLanguage(targetLang: String) {
+        val normalized = AppPreferences.setLanguage(context, targetLang)
+        if (normalized == currentLang) return
+        currentLang = normalized
+
+        webViewRef?.let { wv ->
+            wv.evaluateJavascript("try{localStorage.setItem('acechess-lang','$normalized')}catch(e){}", null)
+            wv.loadUrl(WebConstants.applyLanguageToUrl(wv.url ?: currentUrl, normalized))
+        }
+
+        if (FloatingBubbleService.isServiceRunning()) {
+            val syncIntent = Intent(context, FloatingBubbleService::class.java).apply {
+                action = FloatingBubbleService.ACTION_SYNC_LANGUAGE
+                putExtra(FloatingBubbleService.EXTRA_LANGUAGE, normalized)
+            }
+            context.startService(syncIntent)
+        }
+    }
+
     // Bundle lưu trạng thái webView khi xoay màn hình
     val webViewStateBundle = rememberSaveable { Bundle() }
+
+    // Tự động kiểm tra lại quyền Overlay khi người dùng quay về từ phần Cài đặt
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isBubbleRunning = FloatingBubbleService.isServiceRunning()
+                if (pendingBubbleAfterPermission && OverlayPermissionHelper.canDrawOverlays(context)) {
+                    pendingBubbleAfterPermission = false
+                    showPermissionDialog = false
+                    if (!FloatingBubbleService.isServiceRunning()) {
+                        startFloatingBubble()
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     // Xử lý nút Back của Android để lùi trang web trước
     BackHandler(enabled = canGoBack) {
@@ -111,45 +185,66 @@ fun HandbookScreen(
             .fillMaxSize()
             .background(DarkBackground)
     ) {
-        // Top Toolbar Cẩm nang thuần túy (Brand + Bubble + Reload)
+        // Top Toolbar Cẩm nang (Brand + VI/EN + Bubble + Reload)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(DarkSurface)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Tiêu đề thương hiệu AceChess Việt Hoá
             Text(
-                text = "AceChess Việt Hoá",
+                text = "AceChess",
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPrimary,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
 
-            // Khoảng trống co giãn đẩy cụm nút Bong bóng và Tải lại sang sát lề phải
+            // Bộ chuyển ngôn ngữ nhanh VI | EN trên đầu app
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = DarkSurfaceVariant,
+                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("vi" to "VI", "en" to "EN").forEach { (code, label) ->
+                        val selected = currentLang == code
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (selected) GoldPrimary else DarkSurfaceVariant)
+                                .clickable { switchLanguage(code) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) DarkBackground else TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.weight(1f))
 
-            // Nút "Bong Bóng Chat" (Bật / Tắt)
+            // Nút "Bật bong bóng" / "Tắt"
             Button(
                 onClick = {
-                    if (!OverlayPermissionHelper.canDrawOverlays(context)) {
-                        Toast.makeText(context, R.string.bubble_need_permission, Toast.LENGTH_LONG).show()
-                        OverlayPermissionHelper.openOverlaySettings(context)
+                    if (FloatingBubbleService.isServiceRunning()) {
+                        context.stopService(Intent(context, FloatingBubbleService::class.java))
+                        isBubbleRunning = false
+                    } else if (!OverlayPermissionHelper.canDrawOverlays(context)) {
+                        showPermissionDialog = true
                     } else {
-                        val serviceIntent = Intent(context, FloatingBubbleService::class.java)
-                        if (FloatingBubbleService.isServiceRunning()) {
-                            context.stopService(serviceIntent)
-                            isBubbleRunning = false
-                        } else {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                context.startForegroundService(serviceIntent)
-                            } else {
-                                context.startService(serviceIntent)
-                            }
-                            isBubbleRunning = true
-                        }
+                        startFloatingBubble()
                     }
                 },
                 shape = RoundedCornerShape(8.dp),
@@ -158,7 +253,7 @@ fun HandbookScreen(
                     contentColor = if (isBubbleRunning) DarkBackground else GoldPrimary
                 ),
                 border = BorderStroke(1.dp, if (isBubbleRunning) EmeraldSuccess else GoldPrimary.copy(alpha = 0.6f)),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 modifier = Modifier.height(34.dp)
             ) {
                 Icon(
@@ -168,8 +263,14 @@ fun HandbookScreen(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = if (isBubbleRunning) "Tắt bong bóng chat" else "Bật bong bóng chat",
-                    style = MaterialTheme.typography.labelSmall
+                    text = when {
+                        isEn && isBubbleRunning -> "Bubble Off"
+                        isEn -> "Bubble"
+                        isBubbleRunning -> "Tắt bong bóng"
+                        else -> "Bật bong bóng"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
                 )
             }
 
@@ -235,6 +336,190 @@ fun HandbookScreen(
                 }
             }
         }
+    }
+
+    if (showPermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionDialog = false },
+            containerColor = DarkSurface,
+            titleContentColor = GoldPrimary,
+            textContentColor = TextPrimary,
+            title = {
+                Text(
+                    text = if (isEn) "Grant Floating Bubble Permission" else "Hướng dẫn cấp quyền Bong bóng nổi",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (isEn) {
+                            "On Android 13+, sideloaded apps may have overlay permission locked (\"Restricted setting\"). Follow these 2 steps:"
+                        } else {
+                            "Trên Android 13+, quyền hiển thị trên ứng dụng khác của file APK cài ngoài có thể bị khóa (\"Cài đặt bị hạn chế\"). Bạn làm theo 2 bước sau:"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Text(
+                        text = if (isEn) {
+                            "Step 1: Tap \"Open App Info\" below -> tap the 3-dot menu (⋮) at top-right -> select \"Allow restricted settings\"."
+                        } else {
+                            "Bước 1: Nhấn \"Mở Thông tin ứng dụng\" -> bấm dấu 3 chấm (⋮) ở góc trên phải -> chọn \"Cho phép cài đặt bị hạn chế\"."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = if (isEn) {
+                            "Step 2: Come back or tap \"Grant Display Over Other Apps\" -> enable permission for AceChess Wiki, then return to the app."
+                        } else {
+                            "Bước 2: Quay lại -> nhấn \"Cấp quyền hiển thị trên ứng dụng khác\" -> bật cho phép AceChess Wiki rồi quay lại app."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Button(
+                        onClick = {
+                            pendingBubbleAfterPermission = true
+                            OverlayPermissionHelper.openAppInfoSettings(context)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GoldPrimary,
+                            contentColor = DarkBackground
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = if (isEn) "1. Open App Info (Tap ⋮)" else "1. Mở Thông tin ứng dụng (Bấm ⋮)",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            pendingBubbleAfterPermission = true
+                            OverlayPermissionHelper.openOverlaySettings(context)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, GoldPrimary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldPrimary),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = if (isEn) "2. Display Over Other Apps" else "2. Cấp quyền Hiển thị trên app khác",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showPermissionDialog = false }) {
+                    Text(
+                        text = if (isEn) "Close" else "Đóng",
+                        color = TextSecondary
+                    )
+                }
+            }
+        )
+    }
+
+    if (showBubbleGuideDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (dontShowGuideAgain) {
+                    AppPreferences.setShowBubbleGuide(context, false)
+                }
+                showBubbleGuideDialog = false
+            },
+            containerColor = DarkSurface,
+            titleContentColor = GoldPrimary,
+            textContentColor = TextPrimary,
+            title = {
+                Text(
+                    text = if (isEn) "Floating Bubble Enabled!" else "Đã bật Bong bóng nổi!",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (isEn) {
+                            "• Tap once: Open or hide the floating wiki window."
+                        } else {
+                            "• Chạm 1 lần: Mở hoặc ẩn nhanh cửa sổ Cẩm Nang."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = if (isEn) {
+                            "• Double-tap the bubble: Open the Dropdown Menu (Home + 5 wiki categories) to jump straight to any guide or lineup!"
+                        } else {
+                            "• Nhấn đúp bong bóng (2 lần nhanh): Hiện Menu Dropdown giống thanh trên (Trang chủ + 5 nhóm danh mục) để chọn trang cực nhanh!"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GoldPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (isEn) {
+                            "• Drag to the bottom trash icon: Turn off the floating bubble."
+                        } else {
+                            "• Kéo xuống đáy màn hình: Đưa vào thùng rác để tắt bong bóng."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { dontShowGuideAgain = !dontShowGuideAgain }
+                            .padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = dontShowGuideAgain,
+                            onCheckedChange = { dontShowGuideAgain = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = GoldPrimary,
+                                checkmarkColor = DarkBackground,
+                                uncheckedColor = TextSecondary
+                            )
+                        )
+                        Text(
+                            text = if (isEn) "Don't show this guide again" else "Không hiện lại hướng dẫn này",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (dontShowGuideAgain) {
+                            AppPreferences.setShowBubbleGuide(context, false)
+                        }
+                        showBubbleGuideDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = GoldPrimary,
+                        contentColor = DarkBackground
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = if (isEn) "Got it" else "Đã hiểu",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        )
     }
 }
 

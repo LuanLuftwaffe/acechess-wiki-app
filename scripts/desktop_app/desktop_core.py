@@ -4,7 +4,10 @@ import json
 import logging
 import os
 import platform
+import shutil
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,7 +20,7 @@ else:
     winreg = None
 
 APP_NAME = "AceChess Wiki"
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.3.0"
 WEB_BASE_URL = "https://covuonggia.vercel.app"
 GITHUB_RELEASES_API = "https://api.github.com/repos/LuanLuftwaffe/acechess-wiki-app/releases/latest"
 GITHUB_RELEASES_PAGE = "https://github.com/LuanLuftwaffe/acechess-wiki-app/releases"
@@ -119,6 +122,7 @@ DEFAULT_SETTINGS = {
     "bubble_pinned": True,
     "widget_opacity": 92,
     "auto_check_updates": True,
+    "ignored_update_version": "",
     "hotkeys": {
         "toggle_overlay": "Alt+Q",
         "toggle_main": "Alt+Shift+W",
@@ -476,6 +480,21 @@ def check_latest_release() -> dict:
             data = json.loads(resp.read().decode("utf-8"))
         tag = data.get("tag_name", "")
         has_update = bool(tag) and _parse_semver(tag) > _parse_semver(APP_VERSION)
+        assets = data.get("assets") or []
+        exe_asset = None
+        for asset in assets:
+            name = (asset.get("name") or "").lower()
+            if name == "acechess_wiki.exe":
+                exe_asset = asset
+                break
+        if exe_asset is None:
+            for asset in assets:
+                if (asset.get("name") or "").lower().endswith(".exe"):
+                    exe_asset = asset
+                    break
+        notes = (data.get("body") or "").strip()
+        if len(notes) > 1200:
+            notes = notes[:1200].rstrip() + "..."
         return {
             "ok": True,
             "current_version": APP_VERSION,
@@ -483,6 +502,10 @@ def check_latest_release() -> dict:
             "release_name": data.get("name") or tag,
             "published_at": (data.get("published_at") or "")[:10],
             "html_url": data.get("html_url") or GITHUB_RELEASES_PAGE,
+            "exe_download_url": (exe_asset or {}).get("browser_download_url", ""),
+            "exe_size": int((exe_asset or {}).get("size") or 0),
+            "release_notes": notes,
+            "can_self_update": bool(getattr(sys, "frozen", False)),
             "has_update": has_update,
         }
     except urllib.error.HTTPError as e:
@@ -495,6 +518,111 @@ def check_latest_release() -> dict:
             "error": f"Unable to connect update server: {ex}",
             "html_url": GITHUB_RELEASES_PAGE,
         }
+
+
+def _is_dir_writable(target_dir: Path) -> bool:
+    try:
+        test_file = target_dir / f".write_test_{os.getpid()}.tmp"
+        test_file.write_text("ok", encoding="utf-8")
+        test_file.unlink(missing_ok=True)
+        return True
+    except Exception:
+        return False
+
+
+def download_release_exe(download_url: str, target_version: str, progress_cb=None) -> dict:
+    """Download release EXE asset and validate PE header before returning path."""
+    parsed = urllib.parse.urlparse(download_url or "")
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not (host == "github.com" or host.endswith(".githubusercontent.com")):
+        return {"ok": False, "error": "Unsupported download URL."}
+
+    clean_ver = "".join(c for c in (target_version or "latest") if c.isalnum() or c in "._-") or "latest"
+    is_frozen = bool(getattr(sys, "frozen", False))
+    current_exe = Path(sys.executable).resolve() if is_frozen else None
+    can_replace = bool(is_frozen and current_exe and _is_dir_writable(current_exe.parent))
+
+    if can_replace:
+        dest_dir = Path(tempfile.gettempdir())
+        dest_path = dest_dir / f"AceChess_Wiki_update_{clean_ver}.exe"
+    else:
+        downloads = Path.home() / "Downloads"
+        dest_dir = downloads if downloads.is_dir() else Path(tempfile.gettempdir())
+        dest_path = dest_dir / f"AceChess_Wiki_v{clean_ver}.exe"
+
+    part_path = dest_path.with_suffix(".exe.part")
+    try:
+        req = urllib.request.Request(
+            download_url,
+            headers={"User-Agent": f"AceChess-Wiki-Desktop/{APP_VERSION}"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            total = int(resp.headers.get("Content-Length") or 0)
+            downloaded = 0
+            last_pct = -1
+            with open(part_path, "wb") as fh:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    downloaded += len(chunk)
+                    if progress_cb and total > 0:
+                        pct = min(100, int(downloaded * 100 / total))
+                        if pct != last_pct:
+                            last_pct = pct
+                            progress_cb(pct, downloaded, total)
+
+        if part_path.stat().st_size < 512 * 1024:
+            part_path.unlink(missing_ok=True)
+            return {"ok": False, "error": "Downloaded file is unexpectedly small."}
+        with open(part_path, "rb") as fh:
+            magic = fh.read(2)
+        if magic != b"MZ":
+            part_path.unlink(missing_ok=True)
+            return {"ok": False, "error": "Downloaded file is not a valid Windows executable."}
+
+        shutil.move(str(part_path), str(dest_path))
+        return {
+            "ok": True,
+            "mode": "self_replace" if can_replace else "download_only",
+            "path": str(dest_path),
+            "target_exe": str(current_exe) if current_exe else "",
+        }
+    except Exception as ex:
+        try:
+            part_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return {"ok": False, "error": str(ex)}
+
+
+def schedule_self_replace_and_relaunch(staged_exe: str, target_exe: str, pid: int) -> bool:
+    """Spawn a detached batch updater to replace the frozen EXE after exit and relaunch it."""
+    try:
+        cmd_path = Path(tempfile.gettempdir()) / f"acechess_apply_update_{pid}.cmd"
+        staged_q = str(Path(staged_exe).resolve()).replace('"', "")
+        target_q = str(Path(target_exe).resolve()).replace('"', "")
+        script = (
+            "@echo off\r\n"
+            "setlocal\r\n"
+            f'powershell -NoProfile -Command "Wait-Process -Id {int(pid)} -Timeout 25 -ErrorAction SilentlyContinue" >nul 2>&1\r\n'
+            ":retry\r\n"
+            f'move /Y "{staged_q}" "{target_q}" >nul 2>&1\r\n'
+            "if errorlevel 1 (\r\n"
+            "  ping -n 2 127.0.0.1 >nul\r\n"
+            f'  move /Y "{staged_q}" "{target_q}" >nul 2>&1\r\n'
+            ")\r\n"
+            f'if exist "{target_q}" start "" "{target_q}"\r\n'
+            'del "%~f0" >nul 2>&1\r\n'
+        )
+        cmd_path.write_text(script, encoding="utf-8")
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) | getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+        subprocess.Popen(["cmd.exe", "/c", str(cmd_path)], creationflags=creationflags)
+        return True
+    except Exception as ex:
+        LOGGER.error("Failed scheduling self-update script: %s", ex)
+        return False
 
 
 def export_diagnostics(settings: dict, hotkey_status: dict) -> Path:
